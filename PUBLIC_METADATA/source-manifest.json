@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "54c139486748184a1f3cade5b6c831262d05d7ca",
-  "sha256": "23d19ecee64dcb47fa7eff7e6225fce6d17b7de3c8ada112445cc025dd774fdc",
+  "revision": "be39804468131dd7aced3a51efedc2805bd00689",
+  "sha256": "4051d3a08b2650fc48f421e18df0ec2bc7fba52f9c64b77b3b942d08a30905e1",
   "files": [
     {
       "path": ".env.example",
@@ -6485,8 +6485,8 @@
     },
     {
       "path": "tests/public/test_speech_volume_wiring.py",
-      "sha256": "d9a8aef999c7e967e57150b7688de81d693c6fd95fe4740d947b001e7aa484ba",
-      "bytes": 86271
+      "sha256": "ddf645e2e92ca3a12108fed501dd596fd32ed4028fce025b507a677b1d8c763b",
+      "bytes": 89325
     },
     {
       "path": "tests/public/test_startup_websocket_credentials.py",
@@ -13050,13 +13050,13 @@
     },
     {
       "path": "ui/settings_manager.py",
-      "sha256": "1313cb8447065bf468823bf59b1227954f1de2ac646b9ac0bed5be7eb408818d",
-      "bytes": 177718
+      "sha256": "16df787b4579c670d759f0364452c0e542dd54ad8e742c3b829267d181c85630",
+      "bytes": 180032
     },
     {
       "path": "ui/settings_schema.py",
-      "sha256": "1a96cf4893e7728ee7d4d9c53351fe1754319f5a58c1f89662747a486ef1ba1b",
-      "bytes": 12254
+      "sha256": "8523b8f05217e3730328fd1e6d871c2703a76227dd5086f2dcc21aa191948794",
+      "bytes": 12370
     },
     {
       "path": "ui/static/README_WEB_UI.txt",
