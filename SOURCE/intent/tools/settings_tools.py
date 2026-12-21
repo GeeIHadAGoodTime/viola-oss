@@ -141,15 +141,18 @@ _ADJUSTABLE_SETTINGS: dict[str, dict[str, object]] = {
     },
     "quiet_hours_enabled": {
         "kind": "bool",
-        "description": "Master toggle for quiet hours (suppresses TTS and notifications).",
+        "description": (
+            "Master switch for quiet hours: softer speech, a stricter wake word and held-back "
+            "notifications between quiet_hours_start and quiet_hours_end. Off by default."
+        ),
     },
     "quiet_hours_start": {
         "kind": "time",
-        "description": "Start of quiet hours window in 24-hour HH:MM format (e.g. 22:00).",
+        "description": "Start of quiet hours window in 24-hour HH:MM format (e.g. 22:00). Needs quiet_hours_enabled.",
     },
     "quiet_hours_end": {
         "kind": "time",
-        "description": "End of quiet hours window in 24-hour HH:MM format (e.g. 07:00).",
+        "description": "End of quiet hours window in 24-hour HH:MM format (e.g. 07:00). Needs quiet_hours_enabled.",
     },
     "active_music_provider_id": {
         "kind": "music_provider",
@@ -674,17 +677,24 @@ async def settings_set_handler(key: str, value: object, user_id: str = "") -> To
             ),
         )
 
-    return ToolResult(
-        ok=True,
-        data={
-            "key": cleaned_key,
-            "value": canonical,
-            "previous_value": previous,
-            "description": _ADJUSTABLE_SETTINGS[cleaned_key]["description"],
-            "in_effect": effect.took_effect,
-            "effect": effect.as_dict(),
-        },
-    )
+    data = {
+        "key": cleaned_key,
+        "value": canonical,
+        "previous_value": previous,
+        "description": _ADJUSTABLE_SETTINGS[cleaned_key]["description"],
+        "in_effect": effect.took_effect,
+        "effect": effect.as_dict(),
+    }
+    if cleaned_key in {"quiet_hours_start", "quiet_hours_end"} and not sm.get(
+        "quiet_hours_enabled", False, user_id=resolved_user_id
+    ):
+        # The time is saved, but nothing reads it while the switch is off.
+        data["in_effect"] = False
+        data["note"] = (
+            "Quiet hours is turned off, so this time does nothing yet. If the user asked for quiet hours, "
+            "also set quiet_hours_enabled to true; otherwise tell them it is off."
+        )
+    return ToolResult(ok=True, data=data)
 
 
 async def settings_list_adjustable_handler(user_id: str = "") -> ToolResult:

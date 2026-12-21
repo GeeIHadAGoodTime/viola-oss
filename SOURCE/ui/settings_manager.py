@@ -854,7 +854,7 @@ class SettingsManager:
         # Response Modality Policy
         "speak_all_replies": defaults.SPEAK_ALL_REPLIES_DEFAULT,
         "voice_muted": defaults.VOICE_MUTED_DEFAULT,
-        "quiet_hours_enabled": True,
+        "quiet_hours_enabled": False,
         "quiet_hours_start": "22:00",
         "quiet_hours_end": "07:00",
         "quiet_hours_timezone": "auto",
