@@ -59,10 +59,15 @@ _SECRET_PLACEHOLDERS = frozenset(
 _LEGACY_OPENAI_MODELS = frozenset({"gpt-4.1-nano", "gpt-4.1-mini"})
 _MISSING = object()
 _USER_SETTINGS_MIGRATION_MARKER = "__settings_migrated__"
+# Account copy of QUIET_HOURS_OPT_IN_MIGRATION_FLAG. A bookkeeping row, never a
+# setting: it is kept out of the settings blob. See ``_reset_old_quiet_hours_default``.
+_USER_QUIET_HOURS_OPT_IN_MARKER = "__quiet_hours_opt_in__"
 # One-time 1.0.5 migration marker: closing the window now quits Viola, and the
 # old "Minimize to System Tray" default (on, never chosen by users) is turned
 # off once. See ``_migrate_close_button_quits``.
 WINDOW_CLOSE_QUITS_MIGRATION_FLAG = "_window_close_quits_migrated"
+# Marks a settings.json whose old always-on quiet hours was turned off once.
+QUIET_HOURS_OPT_IN_MIGRATION_FLAG = "_quiet_hours_opt_in_migrated"
 SettingKeyTier = Literal["device", "user", "consent", "credential", "stale", "bipa", "unknown"]
 DEFAULT_SETTING_STRING_VALUE_LIMIT_BYTES = 4 * 1024
 
@@ -855,6 +860,9 @@ class SettingsManager:
         "speak_all_replies": defaults.SPEAK_ALL_REPLIES_DEFAULT,
         "voice_muted": defaults.VOICE_MUTED_DEFAULT,
         "quiet_hours_enabled": False,
+        # Fresh installs start with the new default, so the one-time reset never
+        # touches them (see _reset_old_quiet_hours_default).
+        QUIET_HOURS_OPT_IN_MIGRATION_FLAG: True,
         "quiet_hours_start": "22:00",
         "quiet_hours_end": "07:00",
         "quiet_hours_timezone": "auto",
@@ -1758,10 +1766,14 @@ class SettingsManager:
 
         settings_blob: dict[str, object] = {}
         migration_marker_seen = False
+        quiet_hours_reset_done = False
         for row in rows:
             key = str(row["key"])
             if key == _USER_SETTINGS_MIGRATION_MARKER:
                 migration_marker_seen = True
+                continue
+            if key == _USER_QUIET_HOURS_OPT_IN_MARKER:
+                quiet_hours_reset_done = True
                 continue
             raw = row["value"]
             try:
@@ -1775,6 +1787,8 @@ class SettingsManager:
         settings_blob, relocated_credentials = self._relocate_user_credentials_from_blob(user_id, settings_blob)
         settings_blob, moved_device_keys = self._move_device_settings_out_of_account_blob(user_id, settings_blob)
         rescaled_volume = self._migrate_tts_volume_percent_scale(settings_blob)
+        # Saving below writes the marker, so this runs once per account.
+        reset_quiet_hours = not quiet_hours_reset_done and self._reset_old_quiet_hours_default(settings_blob)
         normalized = (
             normalized
             or renamed_aliases
@@ -1782,6 +1796,7 @@ class SettingsManager:
             or relocated_credentials
             or moved_device_keys
             or rescaled_volume
+            or reset_quiet_hours
         )
 
         if migration_marker_seen:
@@ -1895,10 +1910,14 @@ class SettingsManager:
                         "INSERT INTO user_preferences (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)",
                         [(user_id, k, _json.dumps(v, ensure_ascii=False), now) for k, v in clean_blob.items()],
                     )
-                # Write migration marker
-                conn.execute(
+                # Write migration markers. Every save follows a load that already
+                # reset the old quiet hours default, so a True saved here is a choice.
+                conn.executemany(
                     "INSERT OR REPLACE INTO user_preferences (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)",
-                    (user_id, _USER_SETTINGS_MIGRATION_MARKER, "true", now),
+                    [
+                        (user_id, marker, "true", now)
+                        for marker in (_USER_SETTINGS_MIGRATION_MARKER, _USER_QUIET_HOURS_OPT_IN_MARKER)
+                    ],
                 )
         except Exception:
             logger.debug("Failed to save user settings for %s", user_id, exc_info=True)
@@ -2928,6 +2947,22 @@ class SettingsManager:
         )
         return True
 
+    @staticmethod
+    def _reset_old_quiet_hours_default(settings: dict[str, object]) -> bool:
+        """Turn off a quiet hours value saved while it was on by default.
+
+        Quiet hours shipped on, with no switch on screen, and was written into
+        settings files as if chosen. It made Viola hard to wake all night. A
+        saved True cannot be told apart from a choice, so callers run this once
+        per settings.json and once per desktop account, guarded by their marker.
+        The chosen start and end times are kept. Returns True when it changed.
+        """
+        if not settings.get("quiet_hours_enabled"):
+            return False
+        settings["quiet_hours_enabled"] = False
+        logger.info("Quiet hours turned off once: it is now opt-in (Settings > Voice)")
+        return True
+
     def _migrate_settings(self, settings: dict[str, object], loaded: dict[str, object]) -> dict[str, object]:
         """
         Migrate settings from older schema versions.
@@ -3314,6 +3349,12 @@ class SettingsManager:
             needs_save = True
 
         if self._migrate_close_button_quits(settings, loaded):
+            needs_save = True
+
+        # The marker is read from the file: the defaults already carry True.
+        if loaded.get(QUIET_HOURS_OPT_IN_MIGRATION_FLAG) is not True:
+            self._reset_old_quiet_hours_default(settings)
+            settings[QUIET_HOURS_OPT_IN_MIGRATION_FLAG] = True
             needs_save = True
 
         # Fix: show_api_key_warning was corrupted to "***ENCRYPTED***" by a

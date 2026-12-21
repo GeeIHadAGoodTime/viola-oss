@@ -468,15 +468,64 @@ class SpeechVolumeWiring(unittest.TestCase):
         self.assertEqual(levels("23:30"), levels("13:00"))
         self.assertIs(levels("23:30")[2], False)
 
-    def test_a_saved_quiet_hours_choice_survives_the_new_default(self):
-        for saved in (True, False):
-            with self.subTest(saved=saved):
-                self.manager.settings_file.write_text(json.dumps({"quiet_hours_enabled": saved}))
+    def test_old_quiet_hours_default_is_turned_off_once_per_install(self):
+        old = {"quiet_hours_enabled": True, "quiet_hours_start": "21:15", "quiet_hours_end": "06:45"}
+        self.manager.settings_file.write_text(json.dumps(old))
+        self.manager = self.new_manager()
+        self.assertIs(self.manager.get("quiet_hours_enabled"), False)
+        with patch.dict("os.environ", {self.quiet.QUIET_HOURS_TIME_OVERRIDE_ENV: "23:30"}):
+            self.assertAlmostEqual(self.quiet.wake_threshold_for_now(), 0.90)
+        on_disk = json.loads(self.manager.settings_file.read_text())
+        self.assertIs(on_disk["quiet_hours_enabled"], False)
+        self.assertEqual((on_disk["quiet_hours_start"], on_disk["quiet_hours_end"]), ("21:15", "06:45"))
+        # Turning it back on is a choice, and later launches keep it.
+        self.assertTrue(self.manager.set("quiet_hours_enabled", True))
+        for _ in range(2):
+            self.manager = self.new_manager()
+            self.assertIs(self.manager.get("quiet_hours_enabled"), True)
+        with patch.dict("os.environ", {self.quiet.QUIET_HOURS_TIME_OVERRIDE_ENV: "23:30"}):
+            self.assertAlmostEqual(self.quiet.wake_threshold_for_now(), 0.98)
+
+    def test_a_new_install_keeps_quiet_hours_when_turned_on(self):
+        self.assertFalse(self.manager.settings_file.exists())
+        self.assertTrue(self.manager.set("quiet_hours_enabled", True))
+        self.assertIs(self.new_manager().get("quiet_hours_enabled"), True)
+
+    def test_old_quiet_hours_default_is_turned_off_once_per_account(self):
+        def stored(user):
+            rows = self.connection.execute(
+                "SELECT key, value FROM user_preferences WHERE user_id=? AND key LIKE 'quiet%'", (user,)
+            ).fetchall()
+            return {row["key"]: json.loads(row["value"]) for row in rows}
+
+        for key, value in (("quiet_hours_enabled", True), ("quiet_hours_start", "21:15")):
+            self.connection.execute(
+                "INSERT INTO user_preferences VALUES (?, ?, ?, ?)", ("volume-user-a", key, json.dumps(value), "old")
+            )
+        self.connection.commit()
+        for user in ("volume-user-a", "volume-user-b"):
+            with self.subTest(user=user):
                 self.manager = self.new_manager()
-                self.assertIs(self.manager.get("quiet_hours_enabled"), saved)
-                with patch.dict("os.environ", {self.quiet.QUIET_HOURS_TIME_OVERRIDE_ENV: "23:30"}):
-                    self.assertIs(self.quiet.is_quiet_hours(), saved)
-                    self.assertAlmostEqual(self.quiet.wake_threshold_for_now(), 0.98 if saved else 0.90)
+                self.assertFalse(self.manager.get("quiet_hours_enabled", False, user_id=user))
+                self.assertFalse(stored(user).get("quiet_hours_enabled", False))
+                # b never had a value saved: its first "on" must stick as well.
+                self.assertTrue(self.manager.update({"quiet_hours_enabled": True}, user_id=user))
+                for _ in range(2):
+                    self.manager = self.new_manager()
+                    self.assertIs(self.manager.get("quiet_hours_enabled", False, user_id=user), True)
+                    self.assertTrue(self.manager.update({"theme": "light"}, user_id=user))
+        self.assertEqual(stored("volume-user-a")["quiet_hours_start"], "21:15")
+        self.assertNotIn("__quiet_hours_opt_in__", self.manager._load_user_settings_blob("volume-user-a"))
+
+    def test_account_reset_is_retried_when_it_cannot_be_saved(self):
+        self.connection.execute(
+            "INSERT INTO user_preferences VALUES (?, ?, ?, ?)", ("volume-user-a", "quiet_hours_enabled", "true", "old")
+        )
+        self.connection.commit()
+        with patch.object(self.manager, "_save_user_settings_blob", return_value=False):
+            self.assertIs(self.manager.get("quiet_hours_enabled", True, user_id="volume-user-a"), False)
+        self.manager = self.new_manager()
+        self.assertIs(self.manager.get("quiet_hours_enabled", True, user_id="volume-user-a"), False)
 
     def test_changing_a_quiet_time_by_voice_says_when_quiet_hours_is_off(self):
         from intent.tools.settings_tools import settings_set_handler
