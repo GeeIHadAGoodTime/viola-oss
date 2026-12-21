@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "0755d84faf8dc533a31eda7aeedec666c15ae9c7",
-  "sha256": "9d368cb4fed264e2c294a6614bb3fb7692b06ad2a1cb6c3eb34227615f9f46b8",
+  "revision": "54c139486748184a1f3cade5b6c831262d05d7ca",
+  "sha256": "23d19ecee64dcb47fa7eff7e6225fce6d17b7de3c8ada112445cc025dd774fdc",
   "files": [
     {
       "path": ".env.example",
@@ -885,8 +885,8 @@
     },
     {
       "path": "config/schema.py",
-      "sha256": "4d4ad03554b17dc3c32228edbc8cd45c34922e0c54da8e7170b2bfb4539e1818",
-      "bytes": 20832
+      "sha256": "3c4e661acc38c4338ef1f57cccc355a909e026d8008561a33a91dfa310797c4b",
+      "bytes": 20842
     },
     {
       "path": "config/searxng/render-settings.sh",
@@ -900,8 +900,8 @@
     },
     {
       "path": "config/settings.py",
-      "sha256": "fc28c39416e729090eb866c2d5121d90ef0e074937b8d587761ce74dcd1c42b0",
-      "bytes": 74733
+      "sha256": "81c51a9739608a9ddc453ae41029c2b367dc40d8918722f6768629053c652a4a",
+      "bytes": 74734
     },
     {
       "path": "config/settings_validation.py",
@@ -1000,8 +1000,8 @@
     },
     {
       "path": "core/constants.py",
-      "sha256": "aab124d17d5173cd2d799f905e5d5ebf3ae193b663d7de332316274d729c9a22",
-      "bytes": 12391
+      "sha256": "6f97efcf7d7aefae5b51bf61cc14e68d63e7d771d84a0b674b69abe4c03e1698",
+      "bytes": 12530
     },
     {
       "path": "core/contribution_exclusion.py",
@@ -2185,8 +2185,8 @@
     },
     {
       "path": "intent/tools/settings_tools.py",
-      "sha256": "8fa98664f1a957a5a398014106ba5baad13b4e7deccb2a268c7ce6074a5bdd36",
-      "bytes": 29755
+      "sha256": "b6c10a8d0b542b1cae03bae565105d94e647541266b6aaa8daecf1692ece1614",
+      "bytes": 30399
     },
     {
       "path": "intent/tools/shell.py",
@@ -6485,8 +6485,8 @@
     },
     {
       "path": "tests/public/test_speech_volume_wiring.py",
-      "sha256": "67ef64d677ff323320806a3d0492e2196240997ae42c008dbb8937784fbb5a19",
-      "bytes": 83245
+      "sha256": "d9a8aef999c7e967e57150b7688de81d693c6fd95fe4740d947b001e7aa484ba",
+      "bytes": 86271
     },
     {
       "path": "tests/public/test_startup_websocket_credentials.py",
@@ -11020,8 +11020,8 @@
     },
     {
       "path": "ui/react-app/src/components/SettingsModal.jsx",
-      "sha256": "193b42c0ace7c78c7ea1c53279ad69b53ae28c4c553e8800f7ef2043186e6334",
-      "bytes": 225932
+      "sha256": "8d1afbde1027e64cc5097663a5d80bca48ee70af55f324fa441001705a5aaa4d",
+      "bytes": 226339
     },
     {
       "path": "ui/react-app/src/components/SettingsModal.localDiscovery.test.jsx",
@@ -11032,6 +11032,11 @@
       "path": "ui/react-app/src/components/SettingsModal.outputDevice.test.jsx",
       "sha256": "95e8fd9e58f5aa6327375828bbea3649f468e81af67d1c9a660848596fa09348",
       "bytes": 4053
+    },
+    {
+      "path": "ui/react-app/src/components/SettingsModal.quietHours.test.jsx",
+      "sha256": "a281a314a04a6c1f9ef3da1487f5a661f887e846a2732bdcf618ff3d6743a98b",
+      "bytes": 3537
     },
     {
       "path": "ui/react-app/src/components/SettingsModal.sidebar.test.jsx",
@@ -11544,6 +11549,11 @@
       "bytes": 959
     },
     {
+      "path": "ui/react-app/src/components/settings/QuietHoursSettings.jsx",
+      "sha256": "261905e19f2ba4e126e32999723703303e541d4b22b3f43a6caedcfd243dd8b9",
+      "bytes": 2857
+    },
+    {
       "path": "ui/react-app/src/components/settings/ScrollbarStyles.jsx",
       "sha256": "dc3d9710a1738bc5f2e847a332e38d278b8ed37a9fe786255efbe76b4268a666",
       "bytes": 1299
@@ -11650,8 +11660,8 @@
     },
     {
       "path": "ui/react-app/src/components/settingsSearch.js",
-      "sha256": "8b204417788b07b399e2683328ba1a07073192ccb21ca84438a638232cc94098",
-      "bytes": 4298
+      "sha256": "804cd0cb7f11bccc34187909c6fdab28d6aabbcaf8bb666cf4365e83757a30ca",
+      "bytes": 4339
     },
     {
       "path": "ui/react-app/src/components/settingsSearch.test.js",
@@ -13040,8 +13050,8 @@
     },
     {
       "path": "ui/settings_manager.py",
-      "sha256": "64b380d71e9a03a191403cb9e24c47149c66867f73d282b3d67aad9f86fdf42b",
-      "bytes": 177717
+      "sha256": "1313cb8447065bf468823bf59b1227954f1de2ac646b9ac0bed5be7eb408818d",
+      "bytes": 177718
     },
     {
       "path": "ui/settings_schema.py",
