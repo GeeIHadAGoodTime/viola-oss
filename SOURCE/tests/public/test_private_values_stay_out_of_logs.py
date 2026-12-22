@@ -10,7 +10,9 @@ from __future__ import annotations
 import ast
 import asyncio
 import io
+import json
 import logging
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -20,7 +22,7 @@ from unittest import mock
 from diagnostics import diagnostic_dispatch
 from intent import sensitive_values
 from intent.agent_middleware import StepLoggerMiddleware
-from intent.log_redaction import argument_names_for_log
+from intent.log_redaction import argument_names_for_log, redact_card_data, redact_pii
 
 SOURCE = Path(__file__).resolve().parents[2]
 STREET, CITY, ZIP = "4812 Quillmoor Drift", "Ostbrook", "05999"
@@ -212,6 +214,47 @@ class CrashReportTests(unittest.TestCase):
             armed=True,
         )
         self.assertEqual(payload["error_value"], label)
+
+
+# How text sits around a value, and how a log writes that text out. Final 1.0.5
+# candidate: "\\u201cMarrowgate, Idaho" reached the step log because the "c" that
+# ends the written-out quote was read as part of the town's name.
+AROUND = ["see {} now", "ship to:\n{}\nthanks", "a\t{}", "in \u201c{}\u201d", "at\u00a0{}", "home\u2014{}", "?q=a%20{}"]
+WRITTEN = {
+    "plain": str,
+    "json": lambda text: json.dumps({"said": text}),
+    "json in json": lambda text: json.dumps({"result": json.dumps({"said": text})}),
+    "repr": repr,
+    "ascii": ascii,
+}
+
+
+class WrittenOutTextTests(_Held):
+    def test_address_pieces_after_a_written_out_character(self) -> None:
+        self.hold("Vermont")
+        said = [STREET, "Quillmoor Drift", "4812", "05999", "Ostbrook, Vermont", "Ostbrook, VT"]
+        said.append("4812 Quillmoor Drift\nOstbrook, Vermont 05999")
+        for piece in said:
+            for around in AROUND:
+                for name, written in WRITTEN.items():
+                    with self.subTest(piece=piece, around=around, written=name):
+                        line = sensitive_values.mask_json_line(written(around.format(piece)))
+                        self.assertEqual([p for p in PIECES if p in line], [], line)
+
+    def test_a_town_alone_stays_readable(self) -> None:
+        self.hold("Vermont")
+        self.assertIn("Ostbrook", sensitive_values.mask(json.dumps("rain in \u201cOstbrook\u201d")))
+
+    def test_numbers_that_identify_someone(self) -> None:
+        values = ["4242 4242 4242 4242", "4242424242424242", "378282246310005", "123-45-6789", "208-555-0147"]
+        values += ["(208) 555-0147", "+12085550147"]
+        for value in values:
+            digits = re.sub(r"\D", "", value)[-10:]
+            for around in AROUND:
+                for name, written in WRITTEN.items():
+                    with self.subTest(value=value, around=around, written=name):
+                        line = str(redact_pii(redact_card_data({"tool_result": written(around.format(value))})))
+                        self.assertNotIn(digits, re.sub(r"[ ()+.-]", "", line), line)
 
 
 if __name__ == "__main__":

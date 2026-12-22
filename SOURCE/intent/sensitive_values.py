@@ -49,15 +49,26 @@ from typing import Any
 
 MASK = "[private]"
 
-# Between the words of a phrase: a space, a URL "+" or "%20", an underscore.
-_GAP = r"(?:[\s+_]|%20)+"
+# Between the words of a phrase: a space, a URL "+" or "%20", an underscore, or a
+# line break, tab or no-break space written as an escape.
+_GAP = r"(?:[\s+_]|%20|\\+(?:[nrt]|u00a0|u202f|xa0))+"
 # Between the digits of a number as speech-to-text or a person writes it.
 _DIGIT_SEP = r"(?:[\s,.+\-]|%20|%2[cC]){0,2}"
-# A number stands alone: no letter or digit before it (a URL "%20" or "%2C"
-# counts as a gap), and no letter or further digit after it.
-_NUMBER_BEFORE = r"(?:(?<=%20)|(?<=%2[cC])|(?<![A-Za-z0-9_]))(?<![0-9][.,])"
+# Text in a JSON line or a repr has its line breaks, quotes and dashes written out,
+# and a URL its punctuation: "\nOstbrook", "\u201cOstbrook", "%0A4812". The last letter
+# or digit of such an escape is not part of the word or number that follows it.
+AFTER_ESCAPE = (
+    r"(?<=\\[nrtfbv])|(?<=\\x[0-9a-fA-F]{2})|(?<=\\u[0-9a-fA-F]{4})|(?<=\\U[0-9a-fA-F]{8})|(?<=%[0-9a-fA-F]{2})"
+)
+# Where a number may not start: on the escape's own digits (the "2014" of "\u20144812").
+NOT_INSIDE_ESCAPE = r"(?<!%)(?<!%[0-9a-fA-F])(?<!\\x)(?<!\\x[0-9a-fA-F])" + "".join(
+    r"(?<!\\u" + "[0-9a-fA-F]" * digits + ")" for digits in range(4)
+)
+# A number stands alone: no letter or digit before it (an escape counts as a
+# gap), and no letter or further digit after it.
+_NUMBER_BEFORE = r"(?=[#0-9])(?:" + AFTER_ESCAPE + r"|(?<![A-Za-z0-9_]))(?<![0-9][.,])"
 _NUMBER_AFTER = r"(?![.,]?[0-9])(?![A-Za-z])"
-_WORD_BEFORE = r"(?<![A-Za-z])"
+_WORD_BEFORE = r"(?:(?<![A-Za-z])|" + AFTER_ESCAPE + ")"
 _WORD_AFTER = r"(?![A-Za-z])"
 # What the other masks leave in place of an address piece (this module's own,
 # the address-turn number mask, the street pattern, the in-place clean-up).
@@ -153,13 +164,18 @@ _RULES_VERSION = 0
 
 
 def _phrase(words: list[str]) -> str:
-    return _WORD_BEFORE + _GAP.join(re.escape(word) for word in words) + _WORD_AFTER
+    return _word_start(words[0]) + _GAP.join(re.escape(word) for word in words) + _WORD_AFTER
+
+
+def _word_start(word: str) -> str:
+    """``_WORD_BEFORE``, tried only where the word's first letter is: a search tests every position of a log line."""
+    return "(?=" + re.escape(word[0]) + ")" + _WORD_BEFORE
 
 
 # What can stand right before / right after the whitespace inside a gap other
-# than the words themselves: the end of "+", "_" or "%20", the start of "+", "_" or "%20".
-_GAP_LEFT = "+_0"
-_GAP_RIGHT = "+_%"
+# than the words themselves: the end of "+", "_", "%20" or an escape, the start of one.
+_GAP_LEFT = "+_0nrtf"
+_GAP_RIGHT = "+_%\\"
 # Between the digits of a number (_DIGIT_SEP): a digit, or the end / start of a separator.
 _DIGIT_JOIN = ("0123456789,.+-cC", "0123456789,.+-%")
 _ASCII_LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -252,14 +268,16 @@ def _address_rules(address: Mapping[str, Any], own_words: str = "", extra_street
             numbers.append(number)
         literal_words = street.split()
         if literal_words:
-            always.append(_WORD_BEFORE + _GAP.join(re.escape(w) for w in literal_words) + _WORD_AFTER)
+            always.append(_phrase(literal_words))
             anchors.append(_longest(literal_words))
             joins.extend(_phrase_joins(literal_words))
         if words:
             name = _phrase(words)
             if number:
                 number_form = _DIGIT_SEP.join(re.escape(digit) for digit in number)
-                always.append(_NUMBER_BEFORE + "#?" + number_form + "[A-Za-z]?" + _GAP + name[len(_WORD_BEFORE) :])
+                always.append(
+                    _NUMBER_BEFORE + "#?" + number_form + "[A-Za-z]?" + _GAP + name[len(_word_start(words[0])) :]
+                )
                 joins.append(("0123456789" + _ASCII_LETTERS + _GAP_LEFT, words[0][0] + _GAP_RIGHT))
                 if len(number) > 1:
                     joins.append(_DIGIT_JOIN)
@@ -268,7 +286,7 @@ def _address_rules(address: Mapping[str, Any], own_words: str = "", extra_street
             joins.extend(_phrase_joins(words))
             for word in words:
                 if len(word) >= _MIN_NAME_WORD and word.lower() not in _STREET_FILLER_WORDS:
-                    pattern = _WORD_BEFORE + re.escape(word) + _WORD_AFTER
+                    pattern = _phrase([word])
                     always.append(pattern)
                     name_word_patterns.append(pattern)
                     name_words.append(word)
@@ -286,7 +304,7 @@ def _address_rules(address: Mapping[str, Any], own_words: str = "", extra_street
         anchors.append(form)
     if full_text:
         full_words = full_text.split()
-        always.append(_WORD_BEFORE + _GAP.join(re.escape(w) for w in full_words) + r"(?![A-Za-z0-9])")
+        always.append(_word_start(full_words[0]) + _GAP.join(re.escape(w) for w in full_words) + r"(?![A-Za-z0-9])")
         anchors.append(_longest(full_words))
         joins.extend(_phrase_joins(full_words))
 
@@ -307,7 +325,7 @@ def _address_rules(address: Mapping[str, Any], own_words: str = "", extra_street
         for form in _state_forms(state):
             if len(form) == 2:
                 # "IN", "OR", "ME": a two-letter state counts only in capitals.
-                context.append("(?-i:" + _WORD_BEFORE + re.escape(form.upper()) + _WORD_AFTER + ")")
+                context.append("(?-i:" + _phrase([form.upper()]) + ")")
                 context_exact.append(form.upper())
             else:
                 context.append(_phrase(form.split()))

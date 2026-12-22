@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "c54d5d362e6b1605f5c63e5d6337ab330ef7dcaa",
-  "sha256": "aad241b53add9b238d95bb5fc030b5df5cdb1a62e4cef35b60305b39b583cfbd",
+  "revision": "d589d2ec1b9a0f7a87e40ecc2d7d86cb0a9d693f",
+  "sha256": "988fae134426e933765b3ea37889af27a678c096d0de232bcad52feeaecf14cb",
   "files": [
     {
       "path": ".env.example",
@@ -1895,8 +1895,8 @@
     },
     {
       "path": "intent/log_redaction.py",
-      "sha256": "6889695152fa7b05ec43ba0d56016e8752678e9fec19555e73cd276a5527ea18",
-      "bytes": 28417
+      "sha256": "d48623c83d18f2f38a48df87efce9518380e2ca119cf7a55bbbae3c3fdb70c86",
+      "bytes": 28889
     },
     {
       "path": "intent/permissions/policy.py",
@@ -1955,8 +1955,8 @@
     },
     {
       "path": "intent/sensitive_values.py",
-      "sha256": "dc8397689327254232044036475e80c1fc78815ceb8dd8a33fc45a01977cfbd5",
-      "bytes": 49881
+      "sha256": "07e1def1ae645c4256c5d6a9109c30601fb6e3ea6588b483c757028f1e1c1f10",
+      "bytes": 50803
     },
     {
       "path": "intent/spin_detector.py",
@@ -6415,8 +6415,8 @@
     },
     {
       "path": "tests/public/test_private_values_stay_out_of_logs.py",
-      "sha256": "e16a65c3c9383529e1e07f4e10ea91347fe9aa9bbda60f536738ea02c140d6ff",
-      "bytes": 10357
+      "sha256": "771590f6408aaf7aa83fc7e0b364a2905cd9ede9788933b04d0248fa028e3f88",
+      "bytes": 12506
     },
     {
       "path": "tests/public/test_proc_tree_stdin.py",

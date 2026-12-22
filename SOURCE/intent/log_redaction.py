@@ -27,10 +27,14 @@ from pathlib import Path
 from typing import Any
 
 from core.secrets_mask import mask_dict_secrets, mask_secrets_in_text
+from intent.sensitive_values import AFTER_ESCAPE, NOT_INSIDE_ESCAPE
 from services.credential_boundary import is_plausible_card_pan
 
 _PAN_RE = re.compile(
-    r"(?<![\d.])(\d{4}(?:[-\s]*\d{4}){3}(?:[-\s]*\d{1,3})?|\d{4}(?:[-\s]*\d{4}){2}[-\s]*\d{1,4})(?![-\s]*\d|\.)"
+    NOT_INSIDE_ESCAPE
+    + r"(?:(?<![\d.])|"
+    + AFTER_ESCAPE
+    + r")(\d{4}(?:[-\s]*\d{4}){3}(?:[-\s]*\d{1,3})?|\d{4}(?:[-\s]*\d{4}){2}[-\s]*\d{1,4})(?![-\s]*\d|\.)"
 )
 _CVC_INLINE_RE = re.compile(
     r"(?i)([\"']?\b(?:cvc2?|cvv2?|card[_\s-]?(?:cvc|cvv)|payment[_\s-]?(?:cvc|cvv)|local[_\s-]?payment[_\s-]?(?:cvc|cvv)|security[_\s-]?code|card[_\s-]?security[_\s-]?code)\b[\"']?(?:\s*[:=]\s*|\s+)[\"']?)(\d{3,4})([\"']?)"
@@ -60,8 +64,14 @@ _SPOKEN_NUMERIC_CVC_INLINE_RE = re.compile(
 )
 _SPOKEN_NUMERIC_PAN_RE = re.compile(r"(?<!\d)((?:\d[\s,.-]+){12,18}\d)(?!\d)")
 _EMAIL_RE = re.compile(r"(?<![\w.+-])[\w._%+-]+@[\w.-]+\.[A-Za-z]{2,}(?![\w-])")
-_PHONE_RE = re.compile(r"(?<![\w/-])(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}(?![\w/-])")
-_SSN_RE = re.compile(r"(?<![\w-])\d{3}-\d{2}-\d{4}(?![\w-])")
+_PHONE_RE = re.compile(
+    NOT_INSIDE_ESCAPE
+    + r"(?:(?<![\w/-])|"
+    + AFTER_ESCAPE
+    + r")(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}(?![\w/-])"
+)
+_AFTER_ESCAPE_RE = re.compile(AFTER_ESCAPE)
+_SSN_RE = re.compile(NOT_INSIDE_ESCAPE + r"(?:(?<![\w-])|" + AFTER_ESCAPE + r")\d{3}-\d{2}-\d{4}(?![\w-])")
 _IPV4_RE = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])")
 _PHONE_CONTEXT_CHARS = frozenset("0123456789+().- ")
 # "7228 W Honeycreek Dr", "four two one one north main street", "12 Oak Ave Apt 3,
@@ -91,7 +101,9 @@ _STREET_ADDRESS_RE = re.compile(
         "street_type": _ADDRESS_STREET_TYPE,
     }
 )
-_CITY_STATE_ZIP_RE = re.compile(r"\b[A-Z][a-z]+(?: [A-Z][a-z]+)?, [A-Z]{2},? \d{5}(?:-\d{4})?\b")
+_CITY_STATE_ZIP_RE = re.compile(
+    r"(?:\b|" + AFTER_ESCAPE + r")[A-Z][a-z]+(?: [A-Z][a-z]+)?, [A-Z]{2},? \d{5}(?:-\d{4})?\b"
+)
 _LABELLED_ZIP_RE = re.compile(r"(?i)\b(zip(?:[\s_-]?code)?|postal[\s_-]?code)\b([\s\"':=]+)\d{5}(?:-\d{4})?\b")
 # A phone number as speech-to-text writes it when Viola reads one back ("plus 1,
 # 4, 1, 4, 5, 5, 5, ...", "+1, 414, 555, 1234", "four one four five five five
@@ -104,7 +116,7 @@ _SPOKEN_PHONE_RUN_RE = re.compile(
     r"(?P<body>%s(?:(?:[\s,]+|\s*-\s*|\.\s+)%s)+)"
     r"(?![\w:/-]|\.\d)" % (_SPOKEN_PHONE_TOKEN, _SPOKEN_PHONE_TOKEN)
 )
-_E164_PHONE_RE = re.compile(r"(?<![\w+])\+\d{8,15}(?!\d)")
+_E164_PHONE_RE = re.compile(r"(?:(?<![\w+])|" + AFTER_ESCAPE + r")\+\d{8,15}(?!\d)")
 _THOUSANDS_NUMBER_RE = re.compile(r"^\d{1,3}(?:,\d{3})+$")
 _SPOKEN_PHONE_TOKEN_SPLIT_RE = re.compile(r"[\s,.-]+")
 _REDACTED_EMAIL = "[REDACTED:EMAIL]"
@@ -501,8 +513,10 @@ def _match_inside_url_token(value: str, start: int, end: int) -> bool:
 
 def _phone_numeric_context_has_too_many_digits(value: str, start: int, end: int) -> bool:
     left = start
-    while left > 0 and value[left - 1] in _PHONE_CONTEXT_CHARS:
-        left -= 1
+    # An escape's own digits ("\\u2014") are not more digits of this number.
+    if not _AFTER_ESCAPE_RE.match(value, start):
+        while left > 0 and value[left - 1] in _PHONE_CONTEXT_CHARS:
+            left -= 1
     right = end
     while right < len(value) and value[right] in _PHONE_CONTEXT_CHARS:
         right += 1
