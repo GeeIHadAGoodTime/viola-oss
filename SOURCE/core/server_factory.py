@@ -21,7 +21,6 @@ from core.constants import (
     TIMEOUT_SHUTDOWN,
 )
 from core.logging_config import get_logger
-from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -153,7 +152,7 @@ class UvicornServer:
                         logger.debug(
                             "[DIAG_STARTUP] transport_probe url=%s status=200 body=%s",
                             probe_url,
-                            clip_for_log(body, 200),
+                            body[:200],
                         )
                         logger.info(
                             "Server is ready and responding at %s://%s:%d (verified via %s)",
