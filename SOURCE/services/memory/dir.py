@@ -42,6 +42,10 @@ VIOLA_FILE = "VIOLA.md"
 MEMORY_INDEX = "MEMORY.md"
 TOPICS_DIR = "topics"
 AUDIT_LOG = "audit.log"
+# History entries whose detail used to be the memory text itself.
+_AUDIT_TEXT_ACTIONS = frozenset(
+    {"write:append", "write:prepend", "write:replace", "edit", "delete_line", "delete_section"}
+)
 ARCHIVE_DIR = "archive"
 
 USER_MEMORY = "USER_MEMORY.md"
@@ -612,6 +616,16 @@ class _LegacyMemoryDecryptor:
         return _KEY_MISMATCH_MARKER
 
 
+def _audit_size_note(*, removed: str | None = None, added: str | None = None) -> str:
+    """Say how much memory text changed, never what it said."""
+    parts = []
+    if removed is not None:
+        parts.append("removed %d bytes" % len(removed.encode("utf-8")))
+    if added is not None:
+        parts.append("added %d bytes" % len(added.encode("utf-8")))
+    return ", ".join(parts)
+
+
 class MemoryDir:
     """Manage one account's transparent markdown memory directory."""
 
@@ -640,6 +654,7 @@ class MemoryDir:
         self._chmod_private()
         self._migrate_legacy_once()
         self._clean_saved_memory_once()
+        self._remove_text_from_audit_once()
 
     def _clean_saved_memory_once(self) -> None:
         """Remove what earlier builds wrongly saved, once per account.
@@ -743,6 +758,55 @@ class MemoryDir:
                 "removed %d junk entries and %d repeats, masked %d addresses" % (removed, repeats, masked),
                 agent_initiated=False,
             )
+
+    def _remove_text_from_audit_once(self) -> None:
+        """Take memory text out of the history files earlier builds wrote, once per account.
+
+        The history copied every saved, changed and deleted memory in full, so a
+        memory the user asked Viola to forget stayed readable there, and in plain
+        text even where the memory files themselves are encrypted.
+        """
+        marker = self.root / ".audit_text_removed"
+        if marker.exists():
+            return
+        cleaned_entries = 0
+        try:
+            for path in [self.audit_path, *sorted(self.root.glob("%s.*" % AUDIT_LOG))]:
+                if not path.is_file():
+                    continue
+                kept: list[str] = []
+                changed = False
+                for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if not line.strip():
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except json.JSONDecodeError:
+                        entry = None
+                    if not isinstance(entry, dict):
+                        # A torn line can still hold memory text, and nothing can read it.
+                        changed = True
+                        cleaned_entries += 1
+                        continue
+                    if entry.get("action") in _AUDIT_TEXT_ACTIONS and str(entry.get("diff", ""))[:2] in {"+ ", "- "}:
+                        entry["diff"] = "text removed"
+                        line = json.dumps(entry, ensure_ascii=False)
+                        changed = True
+                        cleaned_entries += 1
+                    kept.append(line)
+                if changed:
+                    scratch = self._scratch_sibling(path, "tmp")
+                    try:
+                        scratch.write_text("".join(line + "\n" for line in kept), encoding="utf-8")
+                        os.replace(scratch, path)
+                    finally:
+                        scratch.unlink(missing_ok=True)
+            marker.write_text(_now_iso(), encoding="utf-8")
+        except OSError as exc:
+            logger.info("Memory history cleanup deferred (%s); it will run on a later start", type(exc).__name__)
+            return
+        if cleaned_entries:
+            logger.info("Memory history cleanup: removed the text from %d entries", cleaned_entries)
 
     def _chmod_private(self) -> None:
         if os.name == "nt":
@@ -1779,7 +1843,7 @@ class MemoryDir:
         audit_id = self._audit(
             "write:%s" % position,
             self._relative(target),
-            "+ " + content[:1000],
+            _audit_size_note(added=content),
             agent_initiated=agent_initiated,
         )
         result = {"ok": True, "line_number": line_number, "audit_id": audit_id, "path": self._relative(target)}
@@ -1811,7 +1875,7 @@ class MemoryDir:
         audit_id = self._audit(
             "edit",
             self._relative(target),
-            "- %s\n+ %s" % (find[:1000], replace[:1000]),
+            _audit_size_note(removed=find, added=replace),
             agent_initiated=agent_initiated,
         )
         return {"ok": True, "audit_id": audit_id, "path": self._relative(target)}
@@ -1828,7 +1892,7 @@ class MemoryDir:
         audit_id = self._audit(
             "delete_line",
             self._relative(target),
-            "- %s" % removed[:1000],
+            _audit_size_note(removed=removed),
             agent_initiated=agent_initiated,
         )
         pruned = self._prune_empty_topic_file(target, agent_initiated=agent_initiated)
@@ -1870,7 +1934,7 @@ class MemoryDir:
         audit_id = self._audit(
             "delete_section",
             self._relative(target),
-            "- " + "\n- ".join(removed[:20]),
+            _audit_size_note(removed="\n".join(removed)),
             agent_initiated=agent_initiated,
         )
         pruned = self._prune_empty_topic_file(target, agent_initiated=agent_initiated)
