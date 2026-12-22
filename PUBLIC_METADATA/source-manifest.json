@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "0ca2c56f443e0df375b231c9159d4aa4725ada65",
-  "sha256": "1264cd75360f7d94605f1ab3a7bf1fe1c21440b1853a43cfdc36cecf11afe092",
+  "revision": "c54d5d362e6b1605f5c63e5d6337ab330ef7dcaa",
+  "sha256": "aad241b53add9b238d95bb5fc030b5df5cdb1a62e4cef35b60305b39b583cfbd",
   "files": [
     {
       "path": ".env.example",
@@ -1175,8 +1175,8 @@
     },
     {
       "path": "core/server_factory.py",
-      "sha256": "d74a03682874aa1694216f70c501d6b16ab2ceaf14f09a202a871da6bdc3ce1e",
-      "bytes": 36008
+      "sha256": "57bed6d8414a5c02d0c669753195e0ade72887d235314f136e9bb6c4857996c8",
+      "bytes": 35946
     },
     {
       "path": "core/single_instance.py",
@@ -1850,8 +1850,8 @@
     },
     {
       "path": "intent/instant_commands/smart_home.py",
-      "sha256": "ece3dbf950aead1b0263e1a1254e40c5c833df134ac943214e546c06105fb514",
-      "bytes": 12963
+      "sha256": "7f09865a3a7c13258b6a10a80fa770a716d77738e2ddf532aba231296f0cbe64",
+      "bytes": 12901
     },
     {
       "path": "intent/instant_commands/system.py",
