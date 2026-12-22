@@ -232,8 +232,9 @@ RETIRED_EDGE_TTS_VOICES: frozenset[str] = frozenset(
 AUDIO_INT16_MAX = 32767  # Maximum value for int16 PCM samples (normalization)
 AUDIO_INT16_SCALE = 32768  # Scaling factor for int16 normalization (2^15)
 
-# Quiet-hours defaults
-QUIET_HOURS_DEFAULT_ENABLED = True
+# Quiet-hours defaults. Off unless the user turns it on: it raises the wake
+# threshold to a level that misses most real "Viola"s (see WAKE_THRESHOLD_USER_MAX).
+QUIET_HOURS_DEFAULT_ENABLED = False
 QUIET_HOURS_DEFAULT_START = "22:00"
 QUIET_HOURS_DEFAULT_END = "07:00"
 QUIET_HOURS_DEFAULT_TIMEZONE = "auto"
