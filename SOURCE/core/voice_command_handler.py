@@ -20,6 +20,7 @@ from core.constants import SAMPLE_RATE_16K, TIMEOUT_GRACE, TIMEOUT_VERY_LONG
 from core.logging_config import get_logger
 from core.platform import get_temp_dir
 from core.voice_canonical_carrier import VoiceTurnMetadata, use_voice_turn_context
+from intent.sensitive_values import clip_for_log
 
 if TYPE_CHECKING:
     # numpy is imported locally inside _get_interrupted_audio_buffer at runtime;
@@ -587,7 +588,7 @@ def _log_barge_in_heard(route: str, transcript: str, decision: BargeInDecision) 
     logger.info(
         "Barge-in (%s) heard %r -> %s (%s)%s",
         route,
-        transcript[:120],
+        clip_for_log(transcript, 120),
         decision.kind,
         decision.reason,
         f" {decision.command!r}" if decision.command else "",
@@ -2144,7 +2145,7 @@ class VoiceCommandHandler:
             # barge-in or stop still ends it (FullReading.cancel).
             reading = full_reading(message, self.tts, streamed_reply)
             try:
-                logger.info("Speaking response: %s...", message[:100])
+                logger.info("Speaking response: %s...", clip_for_log(message, 100))
                 self._last_spoken_reply = (message, time.monotonic())
                 _update_state_hub_voice_mode("speaking", user_id=user_id)
 

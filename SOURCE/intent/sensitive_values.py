@@ -72,6 +72,23 @@ _STREET_FILLER_WORDS = frozenset(
     "st street ave avenue rd road blvd boulevard dr drive ln lane ct court cir circle pl place way "
     "pkwy parkway hwy highway ter terrace trl trail sq square apt apartment unit suite ste the of and".split()
 )
+# A state saved as "Vermont" is written "VT" by the model, and the other way round.
+_STATE_CODES = {
+    "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR", "california": "CA", "colorado": "CO",
+    "connecticut": "CT", "delaware": "DE", "district of columbia": "DC", "florida": "FL", "georgia": "GA",
+    "hawaii": "HI", "idaho": "ID", "illinois": "IL", "indiana": "IN", "iowa": "IA", "kansas": "KS",
+    "kentucky": "KY", "louisiana": "LA", "maine": "ME", "maryland": "MD", "massachusetts": "MA", "michigan": "MI",
+    "minnesota": "MN", "mississippi": "MS", "missouri": "MO", "montana": "MT", "nebraska": "NE", "nevada": "NV",
+    "new hampshire": "NH", "new jersey": "NJ", "new mexico": "NM", "new york": "NY", "north carolina": "NC",
+    "north dakota": "ND", "ohio": "OH", "oklahoma": "OK", "oregon": "OR", "pennsylvania": "PA",
+    "puerto rico": "PR", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD", "tennessee": "TN",
+    "texas": "TX", "utah": "UT", "vermont": "VT", "virginia": "VA", "washington": "WA", "west virginia": "WV",
+    "wisconsin": "WI", "wyoming": "WY",
+    "alberta": "AB", "british columbia": "BC", "manitoba": "MB", "new brunswick": "NB",
+    "newfoundland and labrador": "NL", "nova scotia": "NS", "ontario": "ON", "prince edward island": "PE",
+    "quebec": "QC", "saskatchewan": "SK",
+}  # fmt: skip
+_STATE_NAMES = {code: name for name, code in _STATE_CODES.items()}
 _WORD_RE = re.compile(r"[^\W\d_][\w'.-]*", re.UNICODE)
 _NUMBER_RUN_RE = re.compile(r"\d+(?:[^\w\n]{1,3}\d+){0,6}")
 _DIGITS_RE = re.compile(r"\d")
@@ -190,6 +207,13 @@ def _own_number_forms(own_words: str, digit_values: Iterable[str]) -> list[str]:
     return forms
 
 
+def _state_forms(state: str) -> list[str]:
+    """The state as given, and its other spelling: "Vermont" -> ["Vermont", "VT"]."""
+    plain = " ".join(state.replace(".", "").split())
+    other = _STATE_CODES.get(plain.lower()) or _STATE_NAMES.get(plain.upper())
+    return list(dict.fromkeys(form for form in (state, other) if form))
+
+
 def _field(address: Mapping[str, Any], *names: str) -> str:
     for name in names:
         value = address.get(name)
@@ -280,15 +304,15 @@ def _address_rules(address: Mapping[str, Any], own_words: str = "", extra_street
         if zip_digits and len(zip_digits) >= _MIN_NUMBER_DIGITS:
             context.append(_digits_pattern(zip_digits))
             context_numbers.append(_DIGIT_SEP.join(re.escape(digit) for digit in zip_digits))
-        if state:
-            if len(state) == 2:
+        for form in _state_forms(state):
+            if len(form) == 2:
                 # "IN", "OR", "ME": a two-letter state counts only in capitals.
-                context.append("(?-i:" + _WORD_BEFORE + re.escape(state.upper()) + _WORD_AFTER + ")")
-                context_exact.append(state.upper())
+                context.append("(?-i:" + _WORD_BEFORE + re.escape(form.upper()) + _WORD_AFTER + ")")
+                context_exact.append(form.upper())
             else:
-                context.append(_phrase(state.split()))
-                context_anchors.append(_longest(state.split()))
-                joins.extend(_phrase_joins(state.split()))
+                context.append(_phrase(form.split()))
+                context_anchors.append(_longest(form.split()))
+                joins.extend(_phrase_joins(form.split()))
         context_pattern = "|".join(context) if context else None
 
     key = tuple(
@@ -516,6 +540,15 @@ def mask(text: Any) -> Any:
         return _mask_with(compiled, text)
     except (re.error, RecursionError):  # pragma: no cover - defensive: never break a log line
         return text
+
+
+def clip_for_log(text: Any, limit: int) -> Any:
+    """``text[:limit]`` for a log line, masked first.
+
+    Cut first, "Ostbrook, Vermont" becomes "Ostbrook, Verm" and "Quillmoor" becomes
+    "Quillm": pieces no held value matches any more, so the log's own mask misses them.
+    """
+    return mask(text)[:limit]
 
 
 def _strings(value: Any, depth: int = 0) -> Iterable[str]:
@@ -1152,6 +1185,7 @@ def note_task_finished() -> None:
 __all__ = [
     "MASK",
     "SensitiveValueFilter",
+    "clip_for_log",
     "has_values",
     "install_filter",
     "load_saved_address",

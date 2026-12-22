@@ -21,7 +21,7 @@ const SECTION_KEYWORDS = {
     'music source youtube spotify local files sign in playlists playback volume autoplay',
   ],
   voice: [
-    'voice wake word sensitivity push-to-talk ptt shortcut text to speech tts voice speed volume stt recognition whisper vad advanced',
+    'voice wake word sensitivity push-to-talk ptt shortcut text to speech tts voice speed volume quiet hours night bedtime stt recognition whisper vad advanced',
   ],
   connections: [
     'connections connected services smart home home assistant hub lights access token calendar oauth google telegram qr messaging',
@@ -53,7 +53,7 @@ export const SETTING_TITLES_BY_TAB = {
     'Hands-Free (This Browser)', 'Wake Sensitivity', 'Push-to-Talk', 'Voice Input Mode',
     'Push-to-Talk Shortcut', 'Mute Microphone', 'Mute Shortcut', 'Text to Speech', 'Speak Responses Aloud',
     'Speak Typed Replies Too', 'Speech Output Language', 'Assistant Voice', 'Speaking Speed',
-    'Assistant Volume', 'Voice Recognition & Advanced', 'Double-check the wake word', 'Voice Recognition',
+    'Assistant Volume', 'Quiet Hours', 'Voice Recognition & Advanced', 'Double-check the wake word', 'Voice Recognition',
     'Accuracy Level', 'Processing Hardware', 'Voice Language',
   ],
   connections: ['Calendar', 'Telegram', 'Smart Home', 'Home Assistant', 'iCloud Calendar'],

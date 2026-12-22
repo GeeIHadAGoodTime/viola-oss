@@ -28,6 +28,7 @@ from utils.speaker_pairing_flow import (
     get_pairing_lan_ip,
     room_label,
 )
+from intent.sensitive_values import clip_for_log
 
 try:
     from voice.synthesis.text_normalizer import (
@@ -1548,7 +1549,7 @@ class CommandExecutor:
             query_match = self._classify_query_match(query, verified_data)
             verified_data["query_match"] = query_match
 
-            logger.info("Play command succeeded for: %s", query[:50])
+            logger.info("Play command succeeded for: %s", clip_for_log(query, 50))
             # Spoke forwarding handled by lifecycle.py on_music_state_change
             verified_data["playback_status"] = "started"
             if provider_fallback:
@@ -1588,7 +1589,7 @@ class CommandExecutor:
                 details_obj = getattr(e, "technical_details", None)
                 details = details_obj if isinstance(details_obj, dict) else {}
                 error_code = str(details.get("root_cause") or type(e).__name__)
-                logger.warning("Play command provider failure for %s: %s", query[:50], e)
+                logger.warning("Play command provider failure for %s: %s", clip_for_log(query, 50), e)
                 return {
                     "success": False,
                     "message": "music_provider_unavailable",

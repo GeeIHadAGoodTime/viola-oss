@@ -1802,7 +1802,7 @@ def _tool_allowed_by_executor(executor: AgentExecutor, tool_name: str) -> bool:
     return tool_name_allowed_by_allowlist(getattr(executor, "_allowed_tools", None), tool_name)
 
 
-# _summarize and _summarize_args moved to intent.agent_middleware.
+# _summarize moved to intent.agent_middleware.
 # StepLoggerMiddleware handles all step-level logging and summarization.
 
 

@@ -40,6 +40,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 from core.logging_config import get_logger
+from intent.sensitive_values import clip_for_log
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -385,7 +386,7 @@ class BrowserOverlayController:
                 "Browser overlay: %s -> %s (url=%s)",
                 old.value,
                 new_state.value,
-                self._current_url[:80] if self._current_url else "",
+                clip_for_log(self._current_url, 80) if self._current_url else "",
             )
 
     def _start_frame_streaming(self) -> None:

@@ -5,6 +5,7 @@ from typing import Any
 from core.logging_config import get_logger
 
 from .models import SkillResult
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -39,7 +40,7 @@ class SkillOrchestrator:
         try:
             logger.info(
                 "DEBUG: SkillOrchestrator.process called with text=%s",
-                text[:50] if text else None,
+                clip_for_log(text, 50) if text else None,
             )
             response = await _maybe_await(self._manager.process(text))
             logger.info(
@@ -65,7 +66,7 @@ class SkillOrchestrator:
             if message:
                 logger.info(
                     "DEBUG: Skill executed with success=False, returning error: %s",
-                    message[:80],
+                    clip_for_log(message, 80),
                 )
                 return SkillResult(
                     message=message,

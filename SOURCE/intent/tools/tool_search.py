@@ -28,6 +28,7 @@ from intent.tools.deferred_tool_schemas import (
     ToolSchemaRef,
     tool_reference_resolution_status,
 )
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -265,7 +266,7 @@ def search_tools(
 
     logger.debug(
         "tool_search query=%r top_n=%d matched=%d",
-        query[:60],
+        clip_for_log(query, 60),
         top_n,
         len(results),
     )

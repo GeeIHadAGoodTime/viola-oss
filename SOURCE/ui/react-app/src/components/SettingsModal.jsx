@@ -56,6 +56,7 @@ import {
 } from './settings';
 import WakeSensitivitySlider from './settings/WakeSensitivitySlider';
 import WakeDoubleCheckRow from './settings/WakeDoubleCheckRow';
+import QuietHoursSettings from './settings/QuietHoursSettings';
 import AddPlaylistForm from './settings/AddPlaylistForm';
 import { ComingSoon, ComingSoonContext, ComingSoonLabel, NO_COMING_SOON } from './settings/ComingSoon';
 
@@ -3957,6 +3958,15 @@ const SettingsModal = React.memo(function SettingsModal({ isOpen, onClose, initi
                   </div>
                 </>
               )}
+            </Section>
+
+            <Section title="Quiet Hours">
+              <QuietHoursSettings
+                enabled={localSettings.quiet_hours_enabled ?? false}
+                start={localSettings.quiet_hours_start}
+                end={localSettings.quiet_hours_end}
+                onChange={updateLocal}
+              />
             </Section>
 
             <AdvancedSection title="Voice Recognition & Advanced">

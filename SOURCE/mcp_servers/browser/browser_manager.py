@@ -37,6 +37,7 @@ from services.browser.task_session import (
     normalize_storage_state,
     storage_state_has_entries,
 )
+from intent.sensitive_values import clip_for_log
 
 logger = logging.getLogger(__name__)
 
@@ -1287,7 +1288,7 @@ class BrowserManager:
             url = route.request.url
             ok, reason = await self._is_safe_request_url(url)
             if not ok:
-                logger.warning("MCP browser blocked SSRF request: %s (%s)", url[:200], reason)
+                logger.warning("MCP browser blocked SSRF request: %s (%s)", clip_for_log(url, 200), reason)
                 with suppress(Exception):
                     await route.abort()
                 return

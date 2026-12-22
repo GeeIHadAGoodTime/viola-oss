@@ -10,6 +10,8 @@ INFRASTRUCTURE_KEYS: Final[frozenset[str]] = frozenset(
         "_settings_version",
         # One-time 1.0.5 marker: the old minimize_to_tray default was reset.
         "_window_close_quits_migrated",
+        # One-time marker: the old always-on quiet hours default was reset.
+        "_quiet_hours_opt_in_migrated",
         # Read at launch (or on first use) but never listed, so each launch logged
         # "Unclassified settings key ..." (1.0.5 build 11 follow-up). Listed here AND
         # in ACCOUNT_BOUND_DEVICE_KEYS they keep exactly the storage they had: device

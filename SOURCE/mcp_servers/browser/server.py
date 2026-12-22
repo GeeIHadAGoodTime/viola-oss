@@ -26,6 +26,7 @@ from urllib.parse import urljoin, urlparse
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
+from intent.sensitive_values import clip_for_log
 
 try:
     from playwright.async_api import Error as PlaywrightError
@@ -2421,8 +2422,8 @@ async def _do_click(selector: str, text: str = "") -> str:
             if _pay_block:
                 logger.warning(
                     "Payment gate blocked click (selector=%r, text=%r)",
-                    selector[:60],
-                    text[:60],
+                    clip_for_log(selector, 60),
+                    clip_for_log(text, 60),
                 )
                 popup_cleanup()
                 popup_cleanup = None
@@ -2446,8 +2447,8 @@ async def _do_click(selector: str, text: str = "") -> str:
                 logger.warning(
                     "Payment gate blocked %s click (search_text=%r, signal=%r)",
                     strategy_name,
-                    search_text[:60],
-                    _blocked_signal[:80],
+                    clip_for_log(search_text, 60),
+                    clip_for_log(_blocked_signal, 80),
                 )
                 popup_cleanup()
                 popup_cleanup = None
@@ -2648,7 +2649,7 @@ async def _do_type(selector: str, text: str, clear_first: bool = True) -> str:
     if (violation := _payment_value_violation(text)) is not None:
         logger.warning(
             "Payment gate blocked type (sensitive payment value, selector=%r)",
-            selector[:60],
+            clip_for_log(selector, 60),
         )
         return _json({"ok": False, "error": violation})
 
@@ -2710,8 +2711,8 @@ async def _do_select(selector: str, value: str) -> str:
     if _pay_block:
         logger.warning(
             "Payment gate blocked select (selector=%r, value=%r)",
-            selector[:60],
-            value[:60],
+            clip_for_log(selector, 60),
+            clip_for_log(value, 60),
         )
         return _json({"ok": False, "error": _pay_block})
 
@@ -2801,7 +2802,7 @@ async def browser_press_key(key: str) -> str:
                         logger.warning(
                             "Payment gate blocked key press '%s' on focused element (signal=%r)",
                             key,
-                            _blocked_candidate[:80],
+                            clip_for_log(_blocked_candidate, 80),
                         )
                         return _json({"ok": False, "error": _pay_block})
             except Exception:
@@ -3368,7 +3369,7 @@ async def _is_payment_blocked(text: str) -> str | None:
                 return merchant_submit_block
         logger.info(
             "Payment gate override allowed action through (text=%r)",
-            text[:60],
+            clip_for_log(text, 60),
         )
         return None
     return _payment_gate_refusal(blocked)
@@ -3392,7 +3393,7 @@ async def _merchant_submit_owner_block_message(signal: str) -> str | None:
         return "This capability is temporarily paused while safety controls recover."
     if decision.allowed:
         return None
-    logger.warning("Merchant submit blocked by owner safety control (signal=%r)", signal[:80])
+    logger.warning("Merchant submit blocked by owner safety control (signal=%r)", clip_for_log(signal, 80))
     return decision.public_message or "This capability is temporarily paused for safety."
 
 
@@ -3579,7 +3580,7 @@ async def _signature_gate_block_from_locator(locator: Any, *fallback_values: str
     control_label = str(info.get("name") or info.get("ariaLabel") or info.get("text") or "")
     signal = control_label if is_signature_control and control_label else (action_signal or control_label)
     if _consume_signature_gate_override():
-        logger.info("Signature gate override allowed action through (signal=%r)", signal[:80])
+        logger.info("Signature gate override allowed action through (signal=%r)", clip_for_log(signal, 80))
         return None, signal
 
     if is_signature_control:
@@ -3724,7 +3725,7 @@ async def _payment_gate_block_from_locator(locator: Any, *fallback_values: str) 
                         return merchant_submit_block, candidate
                 logger.info(
                     "Payment gate override allowed locator action through (signal=%r)",
-                    candidate[:60],
+                    clip_for_log(candidate, 60),
                 )
                 return None, candidate
             return _payment_gate_refusal(blocked), candidate
@@ -3911,7 +3912,7 @@ async def _is_js_payment_action(script: str) -> str | None:
                 return merchant_submit_block
         logger.info(
             "Payment gate override allowed JS script through (script=%r)",
-            stripped[:80],
+            clip_for_log(stripped, 80),
         )
         return None
 
@@ -3951,7 +3952,7 @@ def _is_js_signature_action(script: str) -> str | None:
     if _consume_signature_gate_override():
         logger.info(
             "Signature gate override allowed JS script through (script=%r)",
-            stripped[:80],
+            clip_for_log(stripped, 80),
         )
         return None
     return (
@@ -3995,7 +3996,7 @@ async def _signature_gate_block_from_page(page: Any, script: str) -> str | None:
     if _consume_signature_gate_override():
         logger.info(
             "Signature gate override allowed JS page action through (script=%r)",
-            stripped[:80],
+            clip_for_log(stripped, 80),
         )
         return None
     return (
@@ -4083,7 +4084,7 @@ async def _do_click_ref(ref: str) -> str:
             logger.warning(
                 "Payment gate blocked click on @%s (signal=%r)",
                 ref,
-                _blocked_signal[:80],
+                clip_for_log(_blocked_signal, 80),
             )
             return _json({"ok": False, "error": _pay_block})
 
@@ -4133,7 +4134,7 @@ async def _do_click_ref(ref: str) -> str:
             logger.info(
                 "Click on %s failed (%s), attempting recovery",
                 ref,
-                _err_str[:80],
+                clip_for_log(_err_str, 80),
             )
             # Overlay blocking the element (e.g. OneTrust cookie banner,
             # promo modals).  Retry with force=True which bypasses
@@ -4433,7 +4434,7 @@ async def _do_select_ref(ref: str, value: str) -> str:
         logger.warning(
             "Payment gate blocked select on @%s (value=%r)",
             ref,
-            value[:60],
+            clip_for_log(value, 60),
         )
         return _json({"ok": False, "error": _pay_block})
 
@@ -5069,7 +5070,7 @@ async def browser_evaluate(script: str) -> str:
     if _js_block:
         logger.warning(
             "Action gate blocked browser_evaluate (script=%r)",
-            script[:120],
+            clip_for_log(script, 120),
         )
         return _json({"ok": False, "error": _js_block})
 
@@ -5079,7 +5080,7 @@ async def browser_evaluate(script: str) -> str:
             return block
         _sig_block = await _signature_gate_block_from_page(page, script)
         if _sig_block:
-            logger.warning("Signature gate blocked browser_evaluate (script=%r)", script[:120])
+            logger.warning("Signature gate blocked browser_evaluate (script=%r)", clip_for_log(script, 120))
             return _json({"ok": False, "error": _sig_block})
         result = await page.evaluate(script)
         # Truncate large results
@@ -6026,7 +6027,7 @@ async def browser_run_script(script: str) -> str:
     if _js_block:
         logger.warning(
             "Action gate blocked browser_run_script (script=%r)",
-            script[:200],
+            clip_for_log(script, 200),
         )
         return _json({"ok": False, "error": _js_block, "success": False})
 
@@ -6036,7 +6037,7 @@ async def browser_run_script(script: str) -> str:
             return block
         _sig_block = await _signature_gate_block_from_page(page, script)
         if _sig_block:
-            logger.warning("Signature gate blocked browser_run_script (script=%r)", script[:200])
+            logger.warning("Signature gate blocked browser_run_script (script=%r)", clip_for_log(script, 200))
             return _json({"ok": False, "error": _sig_block, "success": False})
         results: list[str] = []
 

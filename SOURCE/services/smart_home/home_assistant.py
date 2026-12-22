@@ -28,6 +28,7 @@ from typing import Any
 import httpx
 
 from core.logging_config import get_logger
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -274,7 +275,7 @@ class HomeAssistantClient:
             logger.warning(
                 "HA API error: %s %s",
                 exc.response.status_code,
-                exc.response.text[:200],
+                clip_for_log(exc.response.text, 200),
             )
             return []
         except Exception as exc:

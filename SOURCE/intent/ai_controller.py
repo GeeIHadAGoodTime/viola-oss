@@ -52,6 +52,7 @@ from services.memory.action_recipes import (
     infer_action_intent,
 )
 from utils.text_encoding import repair_mojibake
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 _diagnostics = get_diagnostics_bus()
@@ -1934,7 +1935,7 @@ class AIController:
                     # it: a returned value here reads to the canceller as a
                     # finished turn, and on the relay path that canceller is a
                     # wait_for whose TimeoutError branch then never runs.
-                    logger.warning("Native agent loop cancelled for: %s", text[:80])
+                    logger.warning("Native agent loop cancelled for: %s", clip_for_log(text, 80))
                     raise
                 except Exception as e:
                     from services.llm.managed_budget import ManagedLlmSpendCapError
@@ -2094,7 +2095,7 @@ class AIController:
             answer_text = _strip_json_template(answer_text)
 
             if not answer_text:
-                logger.warning("Streaming LLM returned empty answer for: %s", text[:50])
+                logger.warning("Streaming LLM returned empty answer for: %s", clip_for_log(text, 50))
 
             result["intent"] = "answer"
             result["message"] = answer_text
@@ -3538,7 +3539,7 @@ class AIController:
             # answer and the desktop records it as a finished turn in its
             # idempotency ledger. This handler sits directly above
             # AgentExecutor.run, which re-raises for the same reason.
-            logger.warning("Agent loop cancelled (CancelledError) for: %s", text[:80])
+            logger.warning("Agent loop cancelled (CancelledError) for: %s", clip_for_log(text, 80))
             raise
         except Exception as exc:
             logger.exception("Agent loop failed")
@@ -3748,7 +3749,7 @@ class AIController:
         logger.error(
             "AIController received a raw LLM client without route_command; "
             "refusing legacy Chat Completions path for request: %s",
-            text[:120],
+            clip_for_log(text, 120),
         )
         result["ok"] = False
         result["message"] = "The AI provider is not configured for Viola's routing path."

@@ -10,6 +10,7 @@ from models.player import PlayerState, QueueItem
 from .command_executor import CommandExecutor
 from .pipeline_contracts import MusicPort
 from .types import Intent
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -132,7 +133,7 @@ class IntentInterpreter:
         except Exception as e:
             logger.debug(
                 "Rule parser did not recognize input (expected for questions): %s - %s",
-                text[:50] if text else "<empty>",
+                clip_for_log(text, 50) if text else "<empty>",
                 e,
             )
             return {"intent": None, "action": None, "args": {}}
@@ -147,7 +148,7 @@ class IntentInterpreter:
         except Exception as e:
             logger.debug(
                 "Deterministic parse failed (expected for non-command inputs): %s - %s",
-                text[:50] if text else "<empty>",
+                clip_for_log(text, 50) if text else "<empty>",
                 e,
             )
             return None
@@ -222,7 +223,7 @@ class IntentInterpreter:
             logger.info(
                 "AI-FIRST routing: sending request to GPT via canonical prompt frames (ignored legacy msgs=%d): %s",
                 len(history) if history else 0,
-                text[:100],
+                clip_for_log(text, 100),
             )
             route_command = getattr(self.gpt_handler, "route_command", None)
             if not callable(route_command):
@@ -315,7 +316,7 @@ class IntentInterpreter:
 
         answer_obj = gpt_result.get("answer")
         answer = answer_obj if isinstance(answer_obj, str) else "I'm not sure what to say."
-        logger.info("GPT answered question: %s", answer[:100])
+        logger.info("GPT answered question: %s", clip_for_log(answer, 100))
 
         # Guard against double-response: when the pipeline already executed the
         # command and spoke the response (instant/rule/plugin/knowledge/state/
@@ -497,7 +498,7 @@ class IntentInterpreter:
     ) -> dict[str, object]:
         """Execute a GPT-identified command."""
         if recommendation_msg:
-            logger.info("GPT provided recommendation: %s", recommendation_msg[:100])
+            logger.info("GPT provided recommendation: %s", clip_for_log(recommendation_msg, 100))
             await self._speak(recommendation_msg)
 
         result = await self.command_executor.execute_command(command, params)
@@ -535,7 +536,7 @@ class IntentInterpreter:
         init_error = init_error_obj if isinstance(init_error_obj, str) else str(init_error_obj)
         logger.warning(
             "Pipeline returned error: %s (source=%s, init_error=%s)",
-            error_msg[:50] if error_msg else "none",
+            clip_for_log(error_msg, 50) if error_msg else "none",
             error_source,
             init_error,
         )
@@ -660,7 +661,7 @@ class IntentInterpreter:
         start_time: float,
     ) -> dict[str, object]:
         """Handle case when all interpretation methods failed."""
-        logger.warning("All interpretation methods failed for: %s", text[:50])
+        logger.warning("All interpretation methods failed for: %s", clip_for_log(text, 50))
 
         if not self.gpt_handler:
             error_msg = "I can handle music commands right now, but for questions I need an AI API key in the .env file. Check useviola.com/setup for instructions."
@@ -680,7 +681,7 @@ class IntentInterpreter:
         """Helper to speak text via TTS."""
         if not text or not self.tts_engine:
             if not self.tts_engine and text:
-                logger.warning("No TTS engine available to speak: %s", text[:50])
+                logger.warning("No TTS engine available to speak: %s", clip_for_log(text, 50))
             return
 
         try:
@@ -689,7 +690,7 @@ class IntentInterpreter:
                 if asyncio.iscoroutine(result):
                     task = asyncio.create_task(result)
                     task.add_done_callback(_log_task_exception)
-                logger.info("TTS queued: %s", text[:100])
+                logger.info("TTS queued: %s", clip_for_log(text, 100))
             else:
                 logger.warning("TTS engine has no speak method")
         except Exception as e:

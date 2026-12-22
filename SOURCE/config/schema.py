@@ -167,8 +167,8 @@ class SettingsSchema:
     tts_prosody_hints_enabled: bool = True
     """Enable subtle punctuation hints that improve Kokoro timing."""
 
-    quiet_hours_enabled: bool = True
-    """Enable time-of-day quiet-hours adjustments for voice and wake behavior."""
+    quiet_hours_enabled: bool = False
+    """Enable time-of-day quiet-hours adjustments for voice and wake behavior (opt-in)."""
 
     quiet_hours_start: str = "22:00"
     """Quiet-hours local start time (HH:MM)."""

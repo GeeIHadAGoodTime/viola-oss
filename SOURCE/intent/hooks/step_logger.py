@@ -14,7 +14,7 @@ from typing import Any
 
 from core.logging_config import get_logger
 from intent.hooks.base import HookContext, PostToolHook
-from intent.log_redaction import redact_card_data, redact_tool_arguments_for_log, redact_tool_result_for_log
+from intent.log_redaction import argument_names_for_log, redact_card_data
 
 logger = get_logger(__name__)
 
@@ -32,7 +32,6 @@ class StepLoggerHook(PostToolHook):
         emit_step_jsonl_fn: Any,
         broadcast_fn: Any,
         summarize_fn: Any,
-        summarize_args_fn: Any,
         last_usage_fn: Any,
         last_page_url_fn: Any,
         step_record_cls: type,
@@ -44,7 +43,6 @@ class StepLoggerHook(PostToolHook):
         self._emit_step_jsonl = emit_step_jsonl_fn
         self._broadcast = broadcast_fn
         self._summarize = summarize_fn
-        self._summarize_args = summarize_args_fn
         self._last_usage = last_usage_fn
         self._last_page_url = last_page_url_fn
         self._step_record_cls = step_record_cls
@@ -113,8 +111,8 @@ class StepLoggerHook(PostToolHook):
             "Agent step %d: %s(%s) -> %s [%dms]",
             context.iteration,
             tool_name,
-            self._summarize_args(redact_tool_arguments_for_log(tool_name, safe_tool_input)),
-            self._summarize(str(redact_tool_result_for_log(tool_name, summary_text)), 50),
+            argument_names_for_log(safe_tool_input),
+            "error" if tool_error else "ok",
             tool_elapsed_ms,
         )
 

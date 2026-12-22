@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from core.logging_config import get_logger
 from intent.tool_types import ToolResult
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -193,5 +194,5 @@ async def ask_user_handler(question: str, context: str = "") -> ToolResult:
 
     # 3. No interactive channel exists. Return structured state for the
     # controller to present as the final user-facing question.
-    logger.info("ask_user: no channel available for question: %s", question[:80])
+    logger.info("ask_user: no channel available for question: %s", clip_for_log(question, 80))
     return _pending_question_result(question)

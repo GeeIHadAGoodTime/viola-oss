@@ -13,6 +13,7 @@ from typing import Any
 
 from core.logging_config import get_logger
 from core.quiet_hours import is_quiet_hours
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -154,18 +155,18 @@ class PushNotificationService:
         )
 
         if self._is_duplicate(notification):
-            logger.debug("Notification deduplicated: %s", message[:60])
+            logger.debug("Notification deduplicated: %s", clip_for_log(message, 60))
             return False
 
         if not user_requested and prio not in {Priority.LOW, Priority.URGENT} and is_quiet_hours(user_id=user_id):
             self._mark_quiet_hours_queued(notification)
             queued = self._enqueue(notification)
             if queued:
-                logger.info("Notification queued during quiet hours: %s", message[:60])
+                logger.info("Notification queued during quiet hours: %s", clip_for_log(message, 60))
             return queued
 
         if prio == Priority.LOW:
-            logger.info("LOW notification (logged only): %s", message[:100])
+            logger.info("LOW notification (logged only): %s", clip_for_log(message, 100))
             self._record_sent(notification)
             return True
 
@@ -174,7 +175,7 @@ class PushNotificationService:
 
         if prio == Priority.HIGH:
             if self._is_throttled(notification.user_id):
-                logger.warning("HIGH notification throttled, queuing: %s", message[:60])
+                logger.warning("HIGH notification throttled, queuing: %s", clip_for_log(message, 60))
                 return self._enqueue(notification)
             return await self._send_high(notification)
 
@@ -183,7 +184,7 @@ class PushNotificationService:
 
         queued = self._enqueue(notification)
         if queued:
-            logger.debug("NORMAL notification queued: %s", message[:60])
+            logger.debug("NORMAL notification queued: %s", clip_for_log(message, 60))
         return queued
 
     async def send_from_schedule(
@@ -529,7 +530,7 @@ class PushNotificationService:
 
             quiet_queued = bool(notification.metadata and notification.metadata.get(_QUIET_HOURS_QUEUED_META))
             if not quiet_queued and (time.monotonic() - notification.created_at) > 3600:
-                logger.debug("Dropped stale notification: %s", notification.message[:40])
+                logger.debug("Dropped stale notification: %s", clip_for_log(notification.message, 40))
                 continue
 
             if await self._send_normal(notification):

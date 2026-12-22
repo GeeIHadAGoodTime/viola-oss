@@ -386,7 +386,7 @@ class AppConfig:
     tts_acronym_dict_enabled: bool = True
     tts_brand_dict_enabled: bool = True
     tts_prosody_hints_enabled: bool = True
-    quiet_hours_enabled: bool = True
+    quiet_hours_enabled: bool = False
     quiet_hours_start: str = "22:00"
     quiet_hours_end: str = "07:00"
     quiet_hours_timezone: str = "auto"

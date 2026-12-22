@@ -32,6 +32,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from re import Pattern
 from typing import Any
+from intent.sensitive_values import clip_for_log
 
 
 @dataclass
@@ -187,7 +188,7 @@ class Skill(ABC):
                 logger.info(
                     "DEBUG: Skill %s matched text=%s with pattern=%s params=%s",
                     self.name,
-                    text[:30],
+                    clip_for_log(text, 30),
                     pattern.pattern[:30],
                     match.groupdict(),
                 )
@@ -198,7 +199,7 @@ class Skill(ABC):
                     confidence=1.0,
                 )
 
-        logger.debug("DEBUG: Skill %s did NOT match text=%s", self.name, text[:30])
+        logger.debug("DEBUG: Skill %s did NOT match text=%s", self.name, clip_for_log(text, 30))
         return None
 
     async def validate(self) -> bool:

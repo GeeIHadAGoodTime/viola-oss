@@ -46,6 +46,7 @@ from services.llm.stream_capture import (
 )
 from services.llm.token_limits import clamp_max_tokens
 from utils.failfast import ValidationError
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -911,7 +912,7 @@ class GptHandler:
         if messages and messages[0].get("role") == "system":
             logger.debug(
                 "LLM system prompt fingerprint (first 300 chars): %s",
-                messages[0]["content"][:300].replace("\n", " "),
+                clip_for_log(messages[0]["content"], 300).replace("\n", " "),
             )
 
         try:

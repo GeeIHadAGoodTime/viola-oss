@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import urljoin, urlparse
 
 import httpx
+from intent.sensitive_values import clip_for_log
 
 try:
     from bs4 import BeautifulSoup
@@ -571,7 +572,7 @@ async def web_read(url: str, max_chars: int | None = None, offset: int = 0) -> T
     except httpx.HTTPStatusError as exc:
         return ToolResult(ok=False, error="web_read failed: HTTP %d" % exc.response.status_code)
     except Exception as exc:
-        logger.warning("web_read failed for %s: %s", normalized_url[:120], exc)
+        logger.warning("web_read failed for %s: %s", clip_for_log(normalized_url, 120), exc)
         return ToolResult(ok=False, error="web_read failed: %s" % exc)
 
     content_type = (response.headers.get("content-type", "") or "").lower()

@@ -93,6 +93,7 @@ from intent.tools.phone_call import (
     get_call_transcript as _get_call_transcript,
     make_phone_call as _make_phone_call,
 )
+from intent.sensitive_values import clip_for_log
 
 try:
     from intent.tools.phone_transmit import handle_transmit_payment_to_call as _transmit_payment_to_call
@@ -1374,7 +1375,7 @@ async def think(
     This tool has no side effects — it just logs your reasoning.
     The thought is returned back to you as a record.
     """
-    logger.info("Agent think: %s", thought[:200])
+    logger.info("Agent think: %s", clip_for_log(thought, 200))
     return thought
 
 
@@ -1800,7 +1801,7 @@ async def web_read(
         result = await _web_read(url, max_chars=max_chars, offset=offset)
         return _format_result(result)
     except Exception as exc:
-        logger.exception("web_read failed for url=%s", url[:120])
+        logger.exception("web_read failed for url=%s", clip_for_log(url, 120))
         return json.dumps({"error": str(exc)})
 
 
@@ -2137,7 +2138,7 @@ async def gmail(
         )
         return _format_result_with_error_data(result)
     except Exception as exc:
-        logger.exception("gmail failed for action=%s", action_key[:40])
+        logger.exception("gmail failed for action=%s", clip_for_log(action_key, 40))
         return "Error: %s" % exc
 
 
@@ -2299,7 +2300,7 @@ async def google_workspace(
         result = await _google_workspace(action, query)
         return _format_result(result)
     except Exception as exc:
-        logger.exception("google_workspace failed for action=%s", action[:40])
+        logger.exception("google_workspace failed for action=%s", clip_for_log(action, 40))
         return "Error: %s" % exc
 
 
@@ -2372,7 +2373,7 @@ async def desktop_interact(
             )
         return await _computer(action=action_key)
     except Exception as exc:
-        logger.exception("desktop_interact failed for action=%s", action_key[:40])
+        logger.exception("desktop_interact failed for action=%s", clip_for_log(action_key, 40))
         return json.dumps({"error": str(exc)})
 
 
@@ -3083,7 +3084,7 @@ async def sms_send(
     except httpx.HTTPError as exc:
         logger.exception(
             "sms_send Telnyx HTTP request failed for to=%s",
-            to[:32] if isinstance(to, str) else "",
+            clip_for_log(to, 32) if isinstance(to, str) else "",
         )
         return _sms_error_payload(
             str(exc),
@@ -3091,7 +3092,7 @@ async def sms_send(
             to=to,
         )
     except Exception as exc:
-        logger.exception("sms_send failed for to=%s", to[:32] if isinstance(to, str) else "")
+        logger.exception("sms_send failed for to=%s", clip_for_log(to, 32) if isinstance(to, str) else "")
         return _sms_error_payload(str(exc), error_category=_SMS_GATEWAY_REJECTION, to=to)
 
 
@@ -3660,7 +3661,7 @@ async def delegate_to_provider(
         result = await _delegate_to_provider(task, provider, context)
         return _format_result(result)
     except Exception as exc:
-        logger.exception("delegate_to_provider failed for task=%s", task[:80])
+        logger.exception("delegate_to_provider failed for task=%s", clip_for_log(task, 80))
         return json.dumps({"error": str(exc)})
 
 
@@ -3722,7 +3723,7 @@ async def spawn_subtask(
         result = await callback(task, 0, return_format)  # type: ignore[misc]
         return str(result)
     except Exception as exc:
-        logger.exception("spawn_subtask failed for task=%s", task[:80])
+        logger.exception("spawn_subtask failed for task=%s", clip_for_log(task, 80))
         return json.dumps({"error": str(exc)})
 
 
@@ -4538,7 +4539,7 @@ async def check_api_registry(
         result = await _check_api_registry(service_or_url)
         return _format_result(result)
     except Exception as exc:
-        logger.exception("check_api_registry failed for %s", service_or_url[:60])
+        logger.exception("check_api_registry failed for %s", clip_for_log(service_or_url, 60))
         return json.dumps({"error": str(exc)})
 
 

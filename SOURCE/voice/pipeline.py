@@ -35,6 +35,7 @@ from voice.pipeline_wake_callback import WakeCallbackManager
 from voice.synthesizer import Synthesizer
 from voice.transcriber import Transcriber
 from voice.wake_detector import WakeDetector
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -761,7 +762,7 @@ class VoicePipeline:
             if result:
                 logger.info(
                     "[PIPELINE] Transcription result: '%s'",
-                    result[:50] if len(result) > 50 else result,
+                    clip_for_log(result, 50) if len(result) > 50 else result,
                 )
                 # The one place entitled to claim STT work happened: a real
                 # transcription just produced a real transcript.

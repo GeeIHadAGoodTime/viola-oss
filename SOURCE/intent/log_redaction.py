@@ -700,6 +700,17 @@ def redact_tool_arguments_for_log(tool_name: Any, tool_args: Any) -> Any:
     return tool_args
 
 
+def argument_names_for_log(tool_args: Any) -> str:
+    """Which arguments a tool call had, never what was in them: "query=, category=".
+
+    A tool argument can hold anything the user said (a town, a contact, a door
+    code), and no mask knows all of that. The values are in agent-steps, masked.
+    """
+    if not isinstance(tool_args, Mapping):
+        return "..." if tool_args else ""
+    return ", ".join("%s=" % key for key in tool_args)
+
+
 def redact_tool_result_for_log(tool_name: Any, result_text: Any) -> Any:
     """The result of an address tool is the address read back: never printed."""
     if is_address_argument_tool(tool_name):
