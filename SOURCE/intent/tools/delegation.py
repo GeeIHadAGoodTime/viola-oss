@@ -13,6 +13,7 @@ from typing import Any
 
 from core.logging_config import get_logger
 from intent.tool_types import ToolResult
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -173,7 +174,7 @@ async def delegate_to_provider(
         "Delegating to provider '%s' via tool '%s' (task: %s)",
         resolved,
         tool_name,
-        task[:80],
+        clip_for_log(task, 80),
     )
 
     try:

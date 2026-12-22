@@ -25,6 +25,7 @@ from services.conversation import (
     use_request_manager,
 )
 from services.conversation.context_frames import FrameKind, system_reminder_frame
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -2159,7 +2160,7 @@ class IntentPipeline:
             if not self.gpt_handler:
                 logger.info(
                     "Phase 4 fallback: no gpt_handler — attempting on-the-fly LLM router for '%s'",
-                    text[:60],
+                    clip_for_log(text, 60),
                 )
                 try:
                     _fallback_router = create_llm_router()

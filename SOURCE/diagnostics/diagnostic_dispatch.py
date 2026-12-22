@@ -11,7 +11,7 @@ Every send decision here flows through ``diagnostics.diagnostic_consent`` -- no
 inline settings read -- so the safety invariants are enforced in exactly one
 place and proven by ``scripts/check_diagnostic_consent_invariants.py``.
 
-The three invariants this module guarantees:
+The four invariants this module guarantees:
 
 * The crash baseline never sends before the disclosure card has been shown
   (``is_crash_baseline_armed`` requires it); until then the anonymized payload is
@@ -20,6 +20,7 @@ The three invariants this module guarantees:
   (``may_attach_identifiable_extra`` gates ``build_identifiable_extra``, which
   returns ``None`` otherwise).
 * Opt-out (and the master flag being off) stops ALL sends and ALL attaches.
+* No crash report carries the error's message text (``_without_error_text``).
 
 Nothing here raises: it runs off crash handlers and request paths where a
 diagnostics failure must never break the surrounding operation.
@@ -41,6 +42,22 @@ from diagnostics.diagnostic_minimum import (
 log = get_logger(__name__)
 
 _DEFAULT_SURFACE = "desktop_qt"
+# diagnostics.native_crash_relay: its error_value is one of its own fixed labels
+# ("Windows fatal exception: access violation"), not text from an exception.
+_FIXED_LABEL_ERROR_TYPES = frozenset({"ExitHang", "FatalPythonError", "NativeCrash"})
+
+
+def _without_error_text(payload: dict[str, Any]) -> dict[str, Any]:
+    """The crash payload without the exception's message.
+
+    The notice says a report never includes the user's name or conversations, and
+    a message can quote both ("No contact named ..."), which no scrubber can
+    recognise. The error type and the code location stay, and the message is in
+    the log on this PC.
+    """
+    if payload.get("error_type") in _FIXED_LABEL_ERROR_TYPES:
+        return payload
+    return {key: value for key, value in payload.items() if key != "error_value"}
 
 
 def dispatch_crash_diagnostic(
@@ -81,6 +98,8 @@ def _dispatch_built_crash(
     Shared by the Python and browser crash paths so there is exactly ONE
     consent sequence to reason about and to ratchet. Never raises.
     """
+    payload = _without_error_text(payload)
+
     # Opted out (or master off + opted-out fail path): send nothing, queue nothing.
     if diagnostic_consent.is_baseline_opted_out():
         return "suppressed"
@@ -263,7 +282,8 @@ def _relay(
 ) -> bool:
     """Attach the identifiable extra iff opted-in, then hand to the relay."""
     try:
-        outgoing = dict(payload)
+        # Again here for reports an earlier build queued with their message.
+        outgoing = dict(_without_error_text(payload))
         if allow_identifiable:
             extra = build_identifiable_extra()
             if extra is not None:

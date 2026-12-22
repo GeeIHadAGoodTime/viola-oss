@@ -9,6 +9,7 @@ from core.constants import TIMEOUT_LONG
 from core.logging_config import get_logger
 from fastapi import Body, Depends, Request
 from ui.api.routes.auth_dependencies import get_current_user_id, require_auth
+from intent.sensitive_values import clip_for_log
 
 log = get_logger(__name__)
 from models.player import PlayerState, QueueItem
@@ -896,7 +897,7 @@ def register_control_routes(context: ApiContext, toolbox: RouteToolbox) -> None:
                 log.info(
                     "SKIP_BROADCAST: now_playing.video_id=%s now_playing.title=%s queue_len=%d",
                     np.get("video_id"),
-                    np.get("title", "")[:30] if np.get("title") else None,
+                    clip_for_log(np.get("title", ""), 30) if np.get("title") else None,
                     len(ps.get("queue", [])),
                 )
                 await hub.broadcast("state", ps, user_id=user_id)

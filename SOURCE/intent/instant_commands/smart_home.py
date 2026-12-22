@@ -7,6 +7,7 @@ import webbrowser
 from services.capability_registry import CapabilityRegistry
 
 from ._base import log
+from intent.sensitive_values import clip_for_log
 
 
 class SmartHomeHandlersMixin:
@@ -151,7 +152,7 @@ class SmartHomeHandlersMixin:
                         log.info(
                             "Opened Google OAuth for %s: %s",
                             display_name,
-                            auth_url[:80],
+                            clip_for_log(auth_url, 80),
                         )
                         return {
                             "ok": True,

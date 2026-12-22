@@ -20,6 +20,7 @@ from typing import Any
 
 from core.logging_config import get_logger
 from core.mode_manager import ModeManager, ViolaMode
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -663,7 +664,7 @@ async def analyze_screen(
     if _is_privacy_blocked(window_title):
         logger.warning(
             "Screen capture blocked by privacy filter: %s",
-            window_title[:60],
+            clip_for_log(window_title, 60),
         )
         return {
             "success": False,
@@ -692,7 +693,7 @@ async def analyze_screen(
         if blocked_title is not None:
             logger.warning(
                 "Screen capture blocked by privacy filter (full_screen, background window): %s",
-                blocked_title[:60],
+                clip_for_log(blocked_title, 60),
             )
             return {
                 "success": False,
@@ -711,7 +712,7 @@ async def analyze_screen(
         if _is_privacy_blocked(cursor_window_title):
             logger.warning(
                 "Screen capture blocked by privacy filter (cursor_region): %s",
-                cursor_window_title[:60],
+                clip_for_log(cursor_window_title, 60),
             )
             return {
                 "success": False,

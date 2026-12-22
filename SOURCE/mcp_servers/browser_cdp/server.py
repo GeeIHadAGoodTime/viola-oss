@@ -75,6 +75,7 @@ from services.playwright_cdp_client import (
     PlaywrightCDPCommandTimeoutError,
     PlaywrightCDPConnectionError,
 )
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 _CDP_OPERATION_ERRORS = (
@@ -416,7 +417,7 @@ async def _cdp_signature_gate_block_from_info(
     if _consume_signature_gate_override():
         logger.info(
             "Signature gate override allowed CDP action through (signal=%r)",
-            action_signal[:80],
+            clip_for_log(action_signal, 80),
         )
         return None
     if is_signature_control:
@@ -446,7 +447,7 @@ async def _cdp_payment_gate_block_from_info(
                     return merchant_submit_block
             logger.info(
                 "Payment gate override allowed CDP action through (signal=%r)",
-                candidate[:60],
+                clip_for_log(candidate, 60),
             )
             return None
         return _payment_gate_refusal(blocked)
@@ -613,7 +614,7 @@ async def _cdp_signature_gate_block_from_current_page_action(script: str) -> str
     if _consume_signature_gate_override():
         logger.info(
             "Signature gate override allowed CDP page action through (script=%r)",
-            stripped[:80],
+            clip_for_log(stripped, 80),
         )
         return None
     return (
@@ -3361,12 +3362,12 @@ async def browser_evaluate(script: str) -> str:
     if blocked := blocked_js_pattern(script):
         return _json({"error": "Blocked JS pattern '%s' -- credential/storage access not permitted" % blocked})
     if gate_block := await _cdp_js_action_gate_block(script):
-        logger.warning("Action gate blocked CDP browser_evaluate (script=%r)", script[:120])
+        logger.warning("Action gate blocked CDP browser_evaluate (script=%r)", clip_for_log(script, 120))
         return _json({"ok": False, "error": gate_block})
     try:
         await manager.ensure_connected()
         if sig_block := await _cdp_signature_gate_block_from_current_page_action(script):
-            logger.warning("Signature gate blocked CDP browser_evaluate (script=%r)", script[:120])
+            logger.warning("Signature gate blocked CDP browser_evaluate (script=%r)", clip_for_log(script, 120))
             return _json({"ok": False, "error": sig_block})
         result = await manager.evaluate_js(script)
         result_str = json.dumps(result, ensure_ascii=False, default=str)
@@ -3429,7 +3430,7 @@ async def browser_run_script(script: str) -> str:
     if not lines:
         return _json({"error": "Script is empty (no executable lines)", "success": False})
     if gate_block := await _cdp_js_action_gate_block(script):
-        logger.warning("Action gate blocked CDP browser_run_script (script=%r)", script[:200])
+        logger.warning("Action gate blocked CDP browser_run_script (script=%r)", clip_for_log(script, 200))
         return _json({"ok": False, "error": gate_block, "success": False})
 
     results: list[str] = []
@@ -3438,7 +3439,7 @@ async def browser_run_script(script: str) -> str:
         if sig_block := await _cdp_signature_gate_block_from_current_page_action(script):
             logger.warning(
                 "Signature gate blocked CDP browser_run_script (script=%r)",
-                script[:200],
+                clip_for_log(script, 200),
             )
             return _json({"ok": False, "error": sig_block, "success": False})
         if not _script_is_playwright(lines):

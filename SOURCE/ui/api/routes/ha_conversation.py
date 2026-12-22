@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse
 from contracts.api_response import failure_response
 from core.logging_config import get_logger
 from fastapi import APIRouter, Header, Request
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -155,7 +156,7 @@ async def ha_conversation(
 
     logger.info(
         "HA conversation: text=%s, lang=%s, conv_id=%s",
-        text[:80],
+        clip_for_log(text, 80),
         language,
         conversation_id,
     )

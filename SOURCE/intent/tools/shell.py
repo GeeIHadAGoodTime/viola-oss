@@ -30,6 +30,7 @@ from intent.permissions.shell_safety import (
     validate_shell_command,
 )
 from intent.tool_types import ToolResult
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -611,7 +612,7 @@ async def run_command(
     timeout = min(max(float(timeout), 1.0), _MAX_TIMEOUT)
     decision = validate_shell_command(command, _infer_shell(command, shell), cwd_str, permission_mode)
     if decision.behavior != "allow":
-        logger.warning("Denied shell command: %s", _redact_shell_log_value(command[:100]))
+        logger.warning("Denied shell command: %s", _redact_shell_log_value(clip_for_log(command, 100)))
         _audit_log(command, cwd_str, exit_code=None, blocked=True)
         # S9-14: surface ``ask`` as the canonical Claude permission-prompt
         # signal — callers (agent loop, MCP approval bridge) can distinguish
@@ -687,7 +688,7 @@ async def run_command(
             stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
             returncode = proc.returncode
     except (TimeoutError, subprocess.TimeoutExpired):
-        logger.warning("Shell command timed out after %.0fs: %s", timeout, _redact_shell_log_value(command[:100]))
+        logger.warning("Shell command timed out after %.0fs: %s", timeout, _redact_shell_log_value(clip_for_log(command, 100)))
         if proc is not None:
             try:
                 proc.kill()

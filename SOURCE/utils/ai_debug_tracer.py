@@ -41,6 +41,7 @@ from config import env
 from core.json_types import JSONObject, JSONValue, to_json_object, to_json_value
 from core.logging_config import get_logger
 from core.platform import get_logs_dir
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -344,7 +345,7 @@ class AIDebugTracer:
             if self.debug_level != DebugLevel.NONE:
                 logger.debug(
                     "[AI-DEBUG] Question received: '%s...' (trace_id: %s)",
-                    question[:50],
+                    clip_for_log(question, 50),
                     trace_id,
                 )
 
@@ -380,22 +381,22 @@ class AIDebugTracer:
                 if trace.error:
                     logger.error(
                         "[AI-DEBUG] Question failed: '%s...' (trace_id: %s, duration: %.1fms)",
-                        question[:50],
+                        clip_for_log(question, 50),
                         trace_id,
                         trace.total_duration_ms,
                     )
                 elif trace.response_displayed:
                     logger.debug(
                         "[AI-DEBUG] Question completed: '%s...' -> '%s...' (trace_id: %s, duration: %.1fms)",
-                        question[:50],
-                        (trace.final_response[:50] if trace.final_response else "NO RESPONSE"),
+                        clip_for_log(question, 50),
+                        (clip_for_log(trace.final_response, 50) if trace.final_response else "NO RESPONSE"),
                         trace_id,
                         trace.total_duration_ms,
                     )
                 else:
                     logger.warning(
                         "[AI-DEBUG] Question processed but response NOT displayed: '%s...' (trace_id: %s, duration: %.1fms)",
-                        question[:50],
+                        clip_for_log(question, 50),
                         trace_id,
                         trace.total_duration_ms,
                     )
@@ -465,7 +466,7 @@ class AIDebugTracer:
                     "[AI-DEBUG] [%s] trace_id=%s data=%s",
                     stage_name.upper(),
                     trace_id,
-                    json.dumps(to_json_object(data), default=str)[:200],
+                    clip_for_log(json.dumps(to_json_object(data), default=str), 200),
                 )
 
             # Emit event
@@ -512,13 +513,13 @@ class AIDebugTracer:
                 if displayed:
                     logger.debug(
                         "[AI-DEBUG] Response displayed: '%s...' (trace_id: %s)",
-                        message[:100] if message else "NO MESSAGE",
+                        clip_for_log(message, 100) if message else "NO MESSAGE",
                         trace_id,
                     )
                 else:
                     logger.warning(
                         "[AI-DEBUG] Response NOT displayed: '%s...' (trace_id: %s)",
-                        message[:100] if message else "NO MESSAGE",
+                        clip_for_log(message, 100) if message else "NO MESSAGE",
                         trace_id,
                     )
 

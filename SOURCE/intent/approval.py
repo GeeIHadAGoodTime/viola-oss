@@ -30,6 +30,7 @@ from config.settings import settings
 from core.logging_config import get_logger
 from intent.permissions.policy import PermissionDecision
 from intent.tool_types import RiskLevel
+from intent.sensitive_values import clip_for_log
 
 if TYPE_CHECKING:
     from messaging.channel import MessageChannel
@@ -1598,7 +1599,7 @@ class ApprovalManager:
         except (json.JSONDecodeError, TypeError, ValueError):
             logger.info(
                 "Approval classifier returned non-JSON (fail-closed -> unclear): %s",
-                str(raw)[:200],
+                clip_for_log(str(raw), 200),
             )
             return "unclear"
 

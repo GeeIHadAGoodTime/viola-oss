@@ -26,6 +26,7 @@ from .interpreter import (
 )
 from .models import IntentPayload, InterpreterResult, SkillResult
 from .skills import SkillOrchestrator
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -242,7 +243,7 @@ class IntentBridge:
 
         logger.info(
             "IntentBridge.interpret: text='%s...', kind=%s, has_interp=%s",
-            text[:50],
+            clip_for_log(text, 50),
             self._kind,
             self.interp is not None,
         )
@@ -262,7 +263,7 @@ class IntentBridge:
         if self._skills and self._skills.available():
             skill_result = await self._process_skills_with_guard(text)
             if skill_result:
-                logger.info("✅ Skill handled: %s...", text[:50])
+                logger.info("✅ Skill handled: %s...", clip_for_log(text, 50))
                 self._record_intent_heartbeat()
                 self._diagnostics_bus.emit(
                     "intent.interpret.skill_success",

@@ -39,7 +39,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from core.logging_config import get_logger
-from intent.log_redaction import redact_tool_arguments_for_log, redact_tool_result_for_log
+from intent.log_redaction import argument_names_for_log
 
 logger = get_logger(__name__)
 
@@ -546,19 +546,6 @@ def _summarize(text: str, limit: int = 2000) -> str:
     return text[:limit] + "..." if len(text) > limit else text
 
 
-def _summarize_args(args: dict[str, Any] | Any, limit: int = 80) -> str:
-    """Compact argument summary for logging."""
-    if not isinstance(args, dict):
-        return str(args)[:60]
-    parts = []
-    for k, v in args.items():
-        s = str(v)
-        if len(s) > 40:
-            s = s[:37] + "..."
-        parts.append("%s=%s" % (k, s))
-    return ", ".join(parts)[:limit]
-
-
 class StepLoggerMiddleware(Middleware):
     """Logs structured step data to JSONL and broadcasts WS events.
 
@@ -754,14 +741,14 @@ class StepLoggerMiddleware(Middleware):
             except Exception as exc:
                 logger.warning("StepLogger telemetry failed: %s", exc)
 
-            # Info log. Arguments are masked by tool and by field name first:
-            # once joined into one string only a pattern can still catch them.
+            # Info log: which tool, which arguments and how it went, no values.
+            # The arguments and the result are in agent-steps, masked.
             logger.info(
                 "Agent step %d: %s(%s) -> %s [%dms]",
                 context.iteration,
                 tool_name,
-                _summarize_args(redact_tool_arguments_for_log(tool_name, tool_args)),
-                _summarize(str(redact_tool_result_for_log(tool_name, summary_text)), 50),
+                argument_names_for_log(tool_args),
+                status,
                 tool_elapsed_ms,
             )
 

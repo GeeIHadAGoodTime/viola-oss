@@ -86,6 +86,8 @@ from intent.post_answer_teardown import (
 )
 from intent.response_cleanup import strip_json_template as _strip_json_template
 from intent.sensitive_values import (
+    clip_for_log,
+    mask as mask_private_text,
     mask_json_line,
     mask_value as mask_private_values,
     note_task_finished as note_private_task_finished,
@@ -2672,17 +2674,6 @@ def _summarize(text: str, limit: int = 2000) -> str:
     """Truncate text to *limit* characters for log summaries."""
     s = str(text) if text is not None else ""
     return s[:limit] + ("..." if len(s) > limit else "")
-
-
-def _summarize_args(args: dict[str, Any], limit: int = 80) -> str:
-    """Compact representation of tool args for the one-line log."""
-    try:
-        raw = json.dumps(args, default=str, ensure_ascii=False)
-    except (TypeError, ValueError) as exc:
-        raw = str(args)
-        _sample = str(locals().get("raw") or locals().get("content") or locals().get("response") or args or "")[:100]
-        logger.warning("JSON parse failed: %s (sample=%r)", exc, _sample)
-    return raw[:limit] + ("..." if len(raw) > limit else "")
 
 
 # SEC-10: PII patterns redacted from reasoning text before persistence.
@@ -6207,7 +6198,7 @@ class AgentExecutor:
                 "suspicious_short": suspicious_short,
                 "timed_out": outcome == "timeout",
                 "step_ceiling": outcome == "step_ceiling",
-                "final_answer": _summarize(final_answer_text, 500),
+                "final_answer": _summarize(mask_private_text(final_answer_text), 500),
                 "total_steps": trace_total_steps,
                 "total_duration_s": round(total_duration, 1),
                 "total_duration_ms": task_log.total_duration_ms,
@@ -6315,7 +6306,7 @@ class AgentExecutor:
             "compat_metadata": self._build_task_trace_compat_metadata(),
             "tools_available_count": getattr(self, "_all_mode_tool_count", None) or len(step_visible_tools),
             "tools_available_names": sorted(t.get("name", "") for t in step_visible_tools),
-            "result_summary": _summarize(safe_tool_result, 200),
+            "result_summary": _summarize(mask_private_text(safe_tool_result), 200),
             "browser_tiers_used": (sorted(self._browser_tiers_used) if self._browser_tiers_used else []),
             "ts": datetime.now(UTC).isoformat(),
             # Step-level telemetry: user text on step 1, intervention, and prompt variant.
@@ -8067,7 +8058,6 @@ class AgentExecutor:
                     emit_step_jsonl_fn=self._emit_step_jsonl,
                     broadcast_fn=self._broadcast_agent_step,
                     summarize_fn=_summarize,
-                    summarize_args_fn=_summarize_args,
                     last_usage_fn=lambda: self._last_usage,
                     last_page_url_fn=lambda: self._last_page_url,
                     step_record_cls=AgentStepRecord,
@@ -8429,7 +8419,7 @@ class AgentExecutor:
             "Spawning child agent: depth=%d, max_steps_hint=%d, task=%s",
             child_depth,
             max_steps,
-            task[:100],
+            clip_for_log(task, 100),
         )
 
         # â”€â”€ Timeout isolation (B4 fix) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -8689,7 +8679,7 @@ class AgentExecutor:
                 call_kind="child_initial_tool",
                 exc=exc,
             )
-            logger.exception("Child agent failed for task: %s", task[:80])
+            logger.exception("Child agent failed for task: %s", clip_for_log(task, 80))
             try:
                 subagent_lifecycle.update_status(child_agent_id, "failed", user_id=self._get_effective_user_id())
             except (RuntimeError, TypeError, ValueError):
@@ -11027,7 +11017,7 @@ class AgentExecutor:
             logger.info(
                 "Registered %d APIs from network capture for task: %s",
                 len(useful),
-                task_log.user_text[:50],
+                clip_for_log(task_log.user_text, 50),
             )
         except Exception:
             logger.debug("API registration failed (non-blocking)")
@@ -12111,7 +12101,7 @@ class AgentExecutor:
         logger.warning(
             "Unknown LLM response type in agent loop: %s (response: %s)",
             response_type,
-            str(response)[:200],
+            clip_for_log(str(response), 200),
         )
         self._parse_failed = True
         _set_final_response(self, str(response.get("answer", response.get("message", ""))))
@@ -13242,16 +13232,16 @@ class AgentExecutor:
         if not merchant_url:
             logger.warning(
                 "Payment confirmation refused gate emit without checkout merchant URL: current_url=%s preferred_url=%s",
-                current_page_url[:120],
-                preferred_page_url[:120],
+                clip_for_log(current_page_url, 120),
+                clip_for_log(preferred_page_url, 120),
             )
             raise _PaymentConfirmationGateRefused("payment confirmation requires a checkout merchant URL")
         if current_page_url and not self._same_merchant_resume_page(current_page_url, merchant_url):
             logger.warning(
                 "Payment confirmation refused gate emit because current browser page does not match merchant checkout: "
                 "merchant_url=%s current_url=%s",
-                merchant_url[:120],
-                current_page_url[:120],
+                clip_for_log(merchant_url, 120),
+                clip_for_log(current_page_url, 120),
             )
             raise _PaymentConfirmationGateRefused("payment confirmation browser page mismatch")
         await self._enrich_payment_order_summary(page, order_summary)
@@ -13366,7 +13356,7 @@ class AgentExecutor:
         if self._same_merchant_resume_page(current_url, merchant_url):
             logger.info(
                 "Payment confirmation found live merchant checkout in MCP browser provider: %s",
-                current_url[:120],
+                clip_for_log(current_url, 120),
             )
             return True
         return False
@@ -14027,7 +14017,7 @@ class AgentExecutor:
                 logger.info(
                     "Payment confirmation pinned checkout page via CDP bridge (port=%d url=%s)",
                     port,
-                    self._page_url(page)[:120],
+                    clip_for_log(self._page_url(page), 120),
                 )
                 return page
             except Exception:
@@ -14056,7 +14046,7 @@ class AgentExecutor:
             if self._page_is_open(page) and self._same_merchant_resume_page(self._page_url(page), merchant_url):
                 logger.info(
                     "Payment confirmation restored merchant checkout page for resume: %s",
-                    self._page_url(page)[:120],
+                    clip_for_log(self._page_url(page), 120),
                 )
                 return page
         except Exception:
@@ -14083,13 +14073,13 @@ class AgentExecutor:
         if self._same_merchant_resume_page(current_url, merchant_url):
             logger.info(
                 "Payment confirmation restored merchant checkout through MCP browser provider: %s",
-                current_url[:120],
+                clip_for_log(current_url, 120),
             )
             return True
         logger.warning(
             "Payment confirmation MCP browser restore did not reach checkout page: target=%s current=%s",
-            merchant_url[:120],
-            current_url[:120],
+            clip_for_log(merchant_url, 120),
+            clip_for_log(current_url, 120),
         )
         return False
 

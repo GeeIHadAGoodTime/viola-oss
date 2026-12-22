@@ -35,6 +35,7 @@ from contracts.fastapi import attach_response_contract
 from core.json_types import to_json_value
 from core.logging_config import get_logger
 from fastapi import APIRouter, Depends, FastAPI, Query
+from intent.sensitive_values import clip_for_log
 
 log = get_logger(__name__)
 
@@ -156,7 +157,7 @@ async def _speak_via_intent(intent: Any, message: str) -> None:
                 result = tts_engine.speak(message)
                 if asyncio.iscoroutine(result):
                     await result
-                log.info("🔊 Server spoke: %s", message[:100])
+                log.info("🔊 Server spoke: %s", clip_for_log(message, 100))
         elif hasattr(intent, "_speak"):
             # Use interpreter's _speak method
             await intent._speak(message)

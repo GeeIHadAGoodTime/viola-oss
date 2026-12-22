@@ -80,6 +80,7 @@ from PySide6.QtWidgets import (
 from core.constants import DEFAULT_API_PORT, LOCALHOST, LOCALHOST_NAME
 from core.logging_config import get_logger
 from core.platform import get_cache_dir, get_data_dir
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -547,7 +548,7 @@ class YouTubeRefererInterceptor(QWebEngineUrlRequestInterceptor):
                     logger.info(
                         "[REFERER-INTERCEPT #%d] SET headers for: %s",
                         self._intercept_count,
-                        url[:100],
+                        clip_for_log(url, 100),
                     )
         except Exception:
             logger.exception("[REFERER-INTERCEPT] Error intercepting request")
@@ -1064,7 +1065,7 @@ class ViolaBridge(QObject):
         if not _is_local_viola_webview_url(page_url, extra_ports):
             logger.warning(
                 "[ViolaBridge] Refused frontend error from non-local page: %s",
-                page_url[:120],
+                clip_for_log(page_url, 120),
             )
             return json.dumps({"ok": False, "error": "origin_not_allowed"}, sort_keys=True)
         if len(payload_json or "") > 16000:

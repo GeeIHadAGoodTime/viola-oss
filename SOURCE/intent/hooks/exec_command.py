@@ -35,6 +35,7 @@ from typing import Any
 
 from core.logging_config import get_logger
 from intent.hooks.settings_runner import HookCommand, HookExecutionContext
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -92,7 +93,7 @@ async def default_exec_command(
                 "permissionBehavior": "deny",
                 "reason": (stderr_text or stdout_text or "Hook blocked execution.").strip()[:2000],
             }
-        logger.debug("Hook command exit=%s stderr=%s", proc.returncode, stderr_text[:200])
+        logger.debug("Hook command exit=%s stderr=%s", proc.returncode, clip_for_log(stderr_text, 200))
         return None
 
     return _coerce_stdout(stdout_text, stderr_text)

@@ -20,6 +20,7 @@ from .skillmd_loader import (
     load_skillmd_skills_from_dir,
     load_skillmd_skills_from_roots,
 )
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -291,7 +292,7 @@ class SkillManager:
             return None
 
         text = text.strip()
-        logger.debug("Processing text: '%s...'", text[:50])
+        logger.debug("Processing text: '%s...'", clip_for_log(text, 50))
 
         # SKILL.md (Claude-compatible) skills first — user-typed `/skill-name`
         # invocations are unambiguous and should never be shadowed by a regex
@@ -307,7 +308,7 @@ class SkillManager:
                             data={"skillmd": cmd.to_dict(), "user_invocable": False},
                         )
                     args = cmd.extract_args(text)
-                    logger.info("[SKILL.md] Matched '%s' (args=%r)", cmd.name, args[:60])
+                    logger.info("[SKILL.md] Matched '%s' (args=%r)", cmd.name, clip_for_log(args, 60))
                     if self._skillmd_dispatcher is None:
                         # No dispatcher wired — surface the rendered prompt so
                         # the caller (intent pipeline / slash-command registry)
@@ -384,7 +385,7 @@ class SkillManager:
                         logger.info(
                             "Skill %s matched but did not handle: %s",
                             skill.name,
-                            text[:50],
+                            clip_for_log(text, 50),
                         )
                         return None
                     logger.info(
@@ -400,7 +401,7 @@ class SkillManager:
                     return Response(message="Skill '%s' failed: %s" % (skill.name, e), success=False)
 
         # No skill matched
-        logger.debug("No skill matched for: '%s...'", text[:50])
+        logger.debug("No skill matched for: '%s...'", clip_for_log(text, 50))
         return None
 
     def get_skill(self, name: str) -> Skill | None:

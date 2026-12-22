@@ -17,6 +17,7 @@ from importlib import import_module
 from core.logging_config import get_logger
 from core.platform import get_data_dir
 from intent.tool_types import ToolResult
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -1116,7 +1117,7 @@ def _vision_locate_element_sync(name: str) -> tuple[int, int] | None:
         return None
     match = _VISION_COORD_RE.search(message)
     if not match:
-        logger.debug("Vision fallback for '%s' returned non-coord text: %s", name, message[:100])
+        logger.debug("Vision fallback for '%s' returned non-coord text: %s", name, clip_for_log(message, 100))
         return None
     try:
         rel_x, rel_y = int(match.group(1)), int(match.group(2))

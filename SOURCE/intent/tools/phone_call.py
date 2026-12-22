@@ -32,6 +32,7 @@ from core.product import plan_family_for_id
 from core.request_context import resolve_runtime_plan_id
 from intent.tool_types import ToolResult
 from intent.tools.toll_fraud_prefixes import match_toll_fraud_prefix
+from intent.sensitive_values import clip_for_log
 
 logger = get_logger(__name__)
 
@@ -1624,7 +1625,7 @@ async def _make_phone_call_cloud(
         logger.error(
             "Cloud phone call HTTP %d: %s",
             status_code,
-            exc.response.text[:200],
+            clip_for_log(exc.response.text, 200),
         )
         # Hand the agent what the cloud said, not just a status number, so it
         # can tell the user what went wrong. Nothing was dialed either way.
