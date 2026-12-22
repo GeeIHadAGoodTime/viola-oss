@@ -184,6 +184,10 @@ async def list_notify_reminders_handler(enabled_only: bool = True, user_id: str 
     showed reminders only, so a weekday 7am task did not exist as far as the
     answer went (1.0.5 build 10 laptop, bug 12; reproduced 2026-11-12). The
     same read now returns both, each under its own key.
+
+    Pending alarms are returned too. "Set a reminder to stretch in 2 hours" can
+    be stored through the alarm tool, and a list without it answered "you have
+    no reminders" while one was still going to ring (final 1.0.5 check).
     """
     uid = _resolve_user_id(user_id)
     try:
@@ -193,11 +197,14 @@ async def list_notify_reminders_handler(enabled_only: bool = True, user_id: str 
         schedules = scheduler.list_schedules(uid, enabled_only=enabled_only)
         reminders: list[dict[str, Any]] = []
         scheduled_tasks: list[dict[str, Any]] = []
+        alarms: list[dict[str, Any]] = []
         for schedule in schedules:
             decoded = decode_tool_action(str(getattr(schedule, "action", "") or ""))
             if not decoded or decoded.get("tool") not in _OTHER_LISTED_TOOLS:
                 scheduled_tasks.append(_scheduled_task_entry(schedule))
                 continue
+            if decoded.get("tool") == "alarm" and bool(schedule.enabled):
+                alarms.append({"alarm_id": schedule.id, "label": schedule.label, "next_run_at": schedule.next_run_at})
             if decoded.get("tool") != "notify":
                 continue
 
@@ -227,6 +234,9 @@ async def list_notify_reminders_handler(enabled_only: bool = True, user_id: str 
             "scheduled_task_count": len(scheduled_tasks),
             "scheduled_tasks": scheduled_tasks,
         }
+        if alarms:
+            data["alarms"] = alarms
+            data["alarms_note"] = "These will also go off. Cancel one with the alarm tool, by alarm_id."
         if len(reminders) > pending:
             data["note"] = (
                 "Reminders with status finished or disabled are history: they will not fire again. "
@@ -256,6 +266,19 @@ async def delete_notify_reminder_handler(reminder: str, user_id: str = "") -> To
     if not matches:
         matches = [item for item in reminders if ref.lower() in str(item["message"]).lower()]
     if not matches:
+        alarms = [
+            item
+            for item in listed.data.get("alarms", [])
+            if str(item["alarm_id"]) == ref or ref.lower() in str(item["label"]).lower()
+        ]
+        if alarms:
+            options = "; ".join("alarm_id %s: %s" % (item["alarm_id"], item["label"]) for item in alarms)
+            return ToolResult(
+                ok=False,
+                data=None,
+                error="No reminder matches %r, but this is set as an alarm: %s. Cancel it with the alarm tool."
+                % (ref, options),
+            )
         return ToolResult(ok=False, data=None, error="No reminder matches %r." % ref)
     if len(matches) > 1:
         options = "; ".join("id %s: %s" % (item["schedule_id"], item["message"]) for item in matches)
