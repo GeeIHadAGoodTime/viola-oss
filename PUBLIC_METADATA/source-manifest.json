@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "d589d2ec1b9a0f7a87e40ecc2d7d86cb0a9d693f",
-  "sha256": "988fae134426e933765b3ea37889af27a678c096d0de232bcad52feeaecf14cb",
+  "revision": "ac7e5fd89d6d4d685b9462206803e1892b703263",
+  "sha256": "4b2ad2292546cd33ea6b241e342b497c701a3f4ceff1e9ccad9c92b34dada4af",
   "files": [
     {
       "path": ".env.example",
@@ -4850,8 +4850,8 @@
     },
     {
       "path": "services/memory/dir.py",
-      "sha256": "f2f88c10338974bc983e18cd5e516f09096762360b7b7bdfc552d244f05bcdb7",
-      "bytes": 106984
+      "sha256": "6ec2984412685bb5b9c7204c208e50dba5a8e2b6544542334a284d38c014b087",
+      "bytes": 110057
     },
     {
       "path": "services/memory/extract_memories.py",
