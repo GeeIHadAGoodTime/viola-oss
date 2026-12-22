@@ -30,10 +30,10 @@
   },
   "schema_version": 1,
   "source_manifest": "source-manifest.json",
-  "source_manifest_sha256": "02b5f95c71bb916f2a4655f2937894cf621ba38d294b4bcdf9eb67722215bee9",
-  "source_tree_sha256": "4b2ad2292546cd33ea6b241e342b497c701a3f4ceff1e9ccad9c92b34dada4af",
+  "source_manifest_sha256": "93026e71049298abd609cfd11ca91aa3c539ba2651712416eac24706efb90cc9",
+  "source_tree_sha256": "98556ce684f4fe827c64c18748008cac8a9d3a87fb93485e5a32407debf44e3a",
   "source_file_count": 2833,
-  "source_revision": "ac7e5fd89d6d4d685b9462206803e1892b703263",
+  "source_revision": "9d3189584531a004e72110a83a8a11bca9382091",
   "comparison_public_revision": "ecab2772465fcc89ae6645b028af1c2273b9199f",
   "changed_source_paths": [
     "LICENSES/SPEECH_COMPONENT_NOTICES.md",
@@ -712,7 +712,7 @@
     "historical_inventory_limits": "This renderer correction changes no dependency or workflow inputs. All six retained SBOMs and their complete status objects stay historical and unchanged; no current installed inventory qualification is claimed."
   },
   "qualification": {
-    "source_commit": "ac7e5fd89d6d4d685b9462206803e1892b703263",
+    "source_commit": "9d3189584531a004e72110a83a8a11bca9382091",
     "kind": "phone disclosure first and voicemail turn guard"
   },
   "historical_bindings": [
