@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "0755d84faf8dc533a31eda7aeedec666c15ae9c7",
-  "sha256": "9d368cb4fed264e2c294a6614bb3fb7692b06ad2a1cb6c3eb34227615f9f46b8",
+  "revision": "48f43d5ee1766fa4cb43ee139e46a9e63d80aaed",
+  "sha256": "ff5f70148ee073572461d716e3d41c3dc3e1bf3dd23efac1552d683fb089ae2b",
   "files": [
     {
       "path": ".env.example",
@@ -10070,12 +10070,12 @@
     },
     {
       "path": "ui/react-app/package-lock.json",
-      "sha256": "90600c6250e13c89de549e8b8fcf0fe44f646cd25adf968300faaa9cec6b1a55",
-      "bytes": 237202
+      "sha256": "471991db8e006ca6b5a0917e6bdc38c5e543ef46e514c5c7eb8bc1cc0eda7114",
+      "bytes": 229539
     },
     {
       "path": "ui/react-app/package.json",
-      "sha256": "95bcfc06a0ef196caa2f7b405a2dc3793d26bdf4f8a49ecaf03f85099e348812",
+      "sha256": "eeff195076b855e0d17e10ccd3ee668f70f3fe03570015b2d5c573641150c57d",
       "bytes": 1272
     },
     {
