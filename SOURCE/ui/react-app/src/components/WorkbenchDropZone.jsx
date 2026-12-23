@@ -226,6 +226,7 @@ export default function WorkbenchDropZone({ addToast }) {
         <div
           role="region"
           aria-label="Workbench ingest"
+          data-covers-video="true"
           style={{
             position: 'fixed',
             inset: 0,

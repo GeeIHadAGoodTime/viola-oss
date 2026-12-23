@@ -85,6 +85,19 @@
 			});
 		}
 
+		// On Windows the desktop app can host this page itself in a WebView2
+		// control instead of in an <iframe>. There is no parent window then: the
+		// host is window.chrome.webview, both ways.
+		var nativeHost = (window.parent === window && window.chrome && window.chrome.webview) || null;
+
+		function postToParent(message) {
+			if (nativeHost) {
+				nativeHost.postMessage(message);
+			} else {
+				window.parent.postMessage(message, '*');
+			}
+		}
+
 		// Lightweight query parser
 		function getQueryParam(name) {
 			const params = new URLSearchParams(window.location.search);
@@ -276,7 +289,7 @@
 			sendToParent: function() {
 				var diag = collectDiagnostics();
 				try {
-					window.parent.postMessage({ type: 'yt_diagnostics', payload: diag }, '*');
+					postToParent({ type: 'yt_diagnostics', payload: diag });
 				} catch (e) {
 					console.warn('[Viola YouTube Player] Failed to send diagnostics to parent:', e);
 				}
@@ -518,13 +531,13 @@
 				// Fallback: legacy qtBridge or chrome webview
 				else if (window.qtBridge && typeof window.qtBridge.postMessage === 'function') {
 					window.qtBridge.postMessage(JSON.stringify({ type: eventName, payload: payload || {} }));
-				} else if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === 'function') {
+				} else if (!nativeHost && window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === 'function') {
 					window.chrome.webview.postMessage({ type: eventName, payload: payload || {} });
 				}
 
-				// ALWAYS send to parent window for React UI (runs in iframe context)
+				// ALWAYS send to React UI: the parent window, or the native host
 				try {
-					window.parent.postMessage({ type: eventName, payload: payload || {} }, '*');
+					postToParent({ type: eventName, payload: payload || {} });
 				} catch (e) { /* ignore if no parent */ }
 			} catch (e) {
 				console.warn('[Viola YouTube Player] postState error:', e);
@@ -549,7 +562,7 @@
 		}
 
 		// Listen for control commands from React parent
-		window.addEventListener('message', function(event) {
+		function handleHostMessage(event) {
 			var data = event.data || {};
 
 			// Handle diagnostic requests
@@ -608,7 +621,14 @@
 			} catch (e) {
 				console.warn('[Viola YouTube Player] Control command error:', e);
 			}
+		}
+
+		window.addEventListener('message', function(event) {
+			// Hosted natively, the only other windows here are YouTube's own frames.
+			if (nativeHost && event.source !== window) return;
+			handleHostMessage(event);
 		});
+		if (nativeHost) nativeHost.addEventListener('message', handleHostMessage);
 
 		// YouTube IFrame API loader callback
 		function onYouTubeIframeAPIReady() {

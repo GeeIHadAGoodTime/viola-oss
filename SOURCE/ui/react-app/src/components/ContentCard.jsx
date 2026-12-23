@@ -681,6 +681,7 @@ function ContentCardInner({ data, onDismiss }) {
   return (
     <div
       data-testid="content-card-backdrop"
+      data-covers-video={data.compact ? undefined : 'true'}
       style={{
         position: 'fixed',
         bottom: 0,

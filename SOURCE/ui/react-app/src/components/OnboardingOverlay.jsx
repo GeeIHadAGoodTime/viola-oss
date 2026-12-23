@@ -163,6 +163,7 @@ export default function OnboardingOverlay({
         pointerEvents: 'none',
       }}
       data-testid="onboarding-overlay"
+      data-covers-video="true"
       role="dialog"
       aria-modal="true"
       aria-label={t('onboarding.a11y.dialog_label')}

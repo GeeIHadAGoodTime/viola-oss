@@ -50,6 +50,14 @@ license = "Apache-2.0"
 license_file = "ui/react-app/public/licenses/ViolaWake-LICENSE.txt"
 
 [[assets]]
+path = "ui/qt_native/webview2/WebView2Loader.dll"
+sha256 = "aab9cedc175f7c4173a864e4d8b5708ccde7a2bd5fd07ea7365e85944e6aaff3" # pragma: allowlist secret - public artifact checksum verified against shipped bytes
+bytes = 195424
+origin = "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50 (build/native/x64)"
+license = "BSD-3-Clause"
+license_file = "ui/qt_native/webview2/LICENSE.txt"
+
+[[assets]]
 path = "ui/react-app/public/favicon.ico"
 sha256 = "081fc9acae305849039d2c45918489b05cd9e344d0a97ca98fb7ae5049a1714f" # pragma: allowlist secret - public artifact checksum verified against shipped bytes
 bytes = 46388

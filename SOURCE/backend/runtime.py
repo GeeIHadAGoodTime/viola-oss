@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from typing import Any, cast
 
 from bootstrap.factory import Bootstrap, bootstrap_viola
@@ -74,8 +75,11 @@ def run_uvicorn(app: Any, host: str, port: int) -> StoppableServer:
     # create_default_context (~150-280ms, GIL-held) and freezes the desktop UI
     # (shared interpreter lock). Installed here, before any request-path client.
     try:
-        from core.http_ssl import install_shared_ssl_context
+        from core.http_ssl import install_shared_ssl_context, trust_bundled_certificates
 
+        # First: a clean Windows PC lacks the roots YouTube and our cloud use.
+        if sys.platform == "win32" and not trust_bundled_certificates():
+            logger.warning("Bundled certificates not found; secure connections may fail on a new PC")
         install_shared_ssl_context()
     except ImportError as exc:  # optional perf shim; never block startup
         logger.debug("shared SSL context shim not installed: %s", exc)

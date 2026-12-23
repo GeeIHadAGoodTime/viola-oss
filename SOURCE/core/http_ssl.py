@@ -21,6 +21,8 @@ Install once, early, before any httpx client is created (wired in
 from __future__ import annotations
 
 import importlib
+import os
+import sys
 import threading
 
 _lock = threading.Lock()
@@ -31,6 +33,34 @@ _installed = False
 # ``httpx._config`` -- is what actually gets called. Patch every module that holds
 # a reference to the original.
 _TARGET_MODULES = ("httpx._config", "httpx._transports.default")
+
+
+def trust_bundled_certificates() -> bool:
+    """Make Python's default TLS contexts also trust the bundled certifi roots.
+
+    A fresh Windows PC holds only a few root certificates. Windows fetches the
+    rest when its own TLS stack first needs them, which Python's never triggers.
+    So ``urllib`` (YouTube search) and ``websockets`` (the companion link) failed
+    with CERTIFICATE_VERIFY_FAILED on a clean PC, while httpx, which brings
+    certifi, worked. ``load_default_certs`` reads SSL_CERT_FILE in addition to the
+    Windows store, so nothing that was trusted before is dropped. On other
+    systems SSL_CERT_FILE replaces the system bundle, so this is Windows only.
+
+    Returns True if a certificate file is set (by us, or by the user before).
+    """
+    if sys.platform != "win32":
+        return False
+    if os.environ.get("SSL_CERT_FILE"):
+        return True
+    try:
+        certifi = importlib.import_module("certifi")
+    except ImportError:
+        return False
+    bundle = certifi.where()
+    if not os.path.isfile(bundle):
+        return False
+    os.environ["SSL_CERT_FILE"] = bundle
+    return True
 
 
 def install_shared_ssl_context() -> bool:
