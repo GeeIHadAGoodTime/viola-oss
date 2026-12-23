@@ -83,6 +83,7 @@ import {
 // Extracted components
 import TopBar from './components/topbar/TopBar';
 import PlayerSection from './components/player/PlayerSection';
+import NativeYouTubePlayer from './components/player/NativeYouTubePlayer';
 import Stage from './components/stage/Stage';
 import PillBar from './components/stage/PillBar';
 import CommandPalette from './components/stage/CommandPalette';
@@ -109,6 +110,12 @@ import {
   requestNativeBrowserClose,
   stageForOverlayState,
 } from './utils/nativeBrowserView';
+import {
+  NativeVideoCoveredContext,
+  askForNativeVideo,
+  onNativeVideoMessage,
+  useNativeVideoPlayer,
+} from './utils/nativeVideo';
 import {
   appendAssistantEntry,
   mergeRestoredHistory,
@@ -483,12 +490,15 @@ const LONG_ANSWER_OVER_VIDEO_MS = 15000;
 const LONG_ANSWER_CARD_CHARS = 400;
 const SPOKE_EMBED_URL = resolveYouTubeEmbedUrl(import.meta.env.VITE_YOUTUBE_EMBED_URL);
 const SPOKE_EMBED_ORIGIN = new URL(SPOKE_EMBED_URL).origin;
+// How long the player gets to recover by itself after YouTube's error 5.
+const YOUTUBE_STOPPED_AFTER_MS = 5000;
 
 const YouTubeEmbed = ({ videoId, iframeRef, isSpoke = false }) => {
   // Keep the spoke's initial video stable so the cross-origin embed iframe is
   // created once; later track changes are driven via postMessage (viola_play),
   // not by recreating the iframe.
   const spokeInitialVideoRef = useRef(videoId);
+  const hubPlayer = useNativeVideoPlayer(!isSpoke);
 
   if (!videoId) return null;
 
@@ -530,6 +540,12 @@ const YouTubeEmbed = ({ videoId, iframeRef, isSpoke = false }) => {
   // playback plan already declares (services/cloud_music/playback_plan.py).
   const wantsAutoplay = isCloudSurface() ? 0 : 1;
   const embedUrl = `/static/webviews/youtube_iframe_v3.html?video=${videoId}&autoplay=${wantsAutoplay}&mute=0&_v=${FILE_VERSION}&_cb=${cacheBust}`;
+
+  // On Windows the desktop shell plays this page in a native control over the
+  // page (utils/nativeVideo.js). Mount nothing until it has answered: an
+  // iframe that is replaced a moment later would start the song twice.
+  if (hubPlayer === 'pending') return null;
+  if (hubPlayer === 'native') return <NativeYouTubePlayer key={videoId} src={embedUrl} iframeRef={iframeRef} />;
 
   return (
     <iframe
@@ -2121,6 +2137,12 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
   // Last YouTube player state the hub iframe reported for the loaded video
   // (-1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued).
   const iframeStateRef = useRef(null);
+  const youtubeStoppedTimerRef = useRef(null);
+  // We told the user YouTube stopped this song. Until it plays again, the
+  // player's own "unstarted" reports must not turn that back into loading.
+  const youtubeStoppedRef = useRef(false);
+
+  useEffect(() => { if (!isSpoke) askForNativeVideo(); }, [isSpoke]);
 
   // Wake selection is only configuration. Report detection from this
   // surface's live signal, with Disabled/mute taking precedence over stale
@@ -2188,6 +2210,25 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
       if (import.meta.env.DEV) { console.warn('[DIAG] Failed to send to iframe:', e); }
     }
   }, [isSpoke]);
+
+  // YouTube's error 5 can hit in the middle of a song. The player either picks
+  // up again within a few seconds or never does, and then nothing else says so:
+  // the song stood at "loading" for ever. Say it stopped, and leave it paused so
+  // Play (try again) and Next (skip) are the user's to press.
+  const watchForYouTubeStop = useCallback((videoId) => {
+    if (youtubeStoppedTimerRef.current) return;
+    const positionAtError = iframePositionRef.current;
+    youtubeStoppedTimerRef.current = setTimeout(() => {
+      youtubeStoppedTimerRef.current = null;
+      const movedOn = iframePositionRef.current !== positionAtError;
+      if (movedOn && [1, 2].includes(iframeStateRef.current)) return;
+      youtubeStoppedRef.current = true;
+      // Ends the player page's own play retries too.
+      sendToIframe('pause');
+      if (wsSend) { wsSend({ action: 'youtube_state', payload: { state: 'PAUSED', position: iframePositionRef.current, duration: iframeDurationRef.current, video_id: videoId } }); }
+      addToast({ message: 'YouTube stopped this song. Press Play to try again, or Next to skip it.', level: 'error' });
+    }, YOUTUBE_STOPPED_AFTER_MS);
+  }, [sendToIframe, wsSend, addToast]);
 
   const rememberCallMeta = useCallback((payload, callId, markStarted = false) => {
     if (!callId) return;
@@ -2895,8 +2936,13 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
         return;
       }
       if (event.origin !== window.location.origin) return;
-      const msgData = event.data || {};
-      const { type, payload } = msgData;
+      // The native player only speaks through the desktop bridge (below), so
+      // while it is the player no frame in this page may speak for it.
+      if (iframeRef.current?.isNativeVideo) return;
+      handlePlayerMessage(event.data || {});
+    };
+
+    const handlePlayerMessage = ({ type, payload }) => {
       if (!type) return;
       if (type === 'yt_iframe_ready') {
         // Hub local iframe announce; the spoke's cross-origin embed announces
@@ -2950,7 +2996,8 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
         const stateMap = { '-1': 'UNSTARTED', '0': 'ENDED', '1': 'PLAYING', '2': 'PAUSED', '3': 'BUFFERING', '5': 'CUED' };
         const stateString = stateMap[String(ytState)] || 'UNKNOWN';
         iframeStateRef.current = ytState;
-        if (wsSend) { wsSend({ action: 'youtube_state', payload: { state: stateString, position: iframePositionRef.current, duration: iframeDurationRef.current, video_id: currentVideoId } }); }
+        if (ytState === 1) { youtubeStoppedRef.current = false; }
+        if (wsSend && !(youtubeStoppedRef.current && [-1, 3, 5].includes(ytState))) { wsSend({ action: 'youtube_state', payload: { state: stateString, position: iframePositionRef.current, duration: iframeDurationRef.current, video_id: currentVideoId } }); }
         if (ytState === 1 && ytHubMutedRef.current && !isSpoke) { sendToIframe('setVolume', { level: 0 }); }
         if (ytState === 1 && isSpoke) { sendToIframe('setVolume', { level: 0 }); }
         if (ytState === 0) {
@@ -2991,6 +3038,7 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
         // deliberately do not auto-skip, which is exactly why their stale
         // "now playing" would otherwise linger longest (#2757).
         reportPlaybackDidNotStart(errorVideoId || currentVideoId);
+        if (errorCode === 5) { watchForYouTubeStop(currentVideoId); }
         if ([101, 150].includes(errorCode)) return;
         if (isFatal) {
           const now = Date.now();
@@ -3005,9 +3053,19 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
       }
     };
     window.addEventListener('message', handleIframeMessage);
-    return () => window.removeEventListener('message', handleIframeMessage);
+    const stopNativeMessages = onNativeVideoMessage((message) => {
+      // One control plays every song, so the last messages of the previous
+      // video can still be on their way.
+      const messageVideoId = message.payload?.videoId;
+      if (messageVideoId && messageVideoId !== playerState?.now_playing?.video_id) return;
+      handlePlayerMessage(message);
+    });
+    return () => {
+      window.removeEventListener('message', handleIframeMessage);
+      stopNativeMessages();
+    };
 
-  }, [api, runSkipAction, isSpoke, playerState?.is_playing, playerState?.now_playing?.video_id, playerState.position, playerState?.queue?.length, sendToIframe, wsSend]);
+  }, [api, runSkipAction, isSpoke, playerState?.is_playing, playerState?.now_playing?.video_id, playerState.position, playerState?.queue?.length, sendToIframe, watchForYouTubeStop, wsSend]);
 
   // Reset iframe state when track changes. spokeEmbedReadyRef deliberately
   // survives a track change: the spoke's embed player object persists across
@@ -3022,7 +3080,21 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
     // A new track gets its own chance to fail; the dedupe is per video.
     notStartedReportedRef.current = null;
     iframeStateRef.current = null;
+    youtubeStoppedRef.current = false;
+    return () => {
+      clearTimeout(youtubeStoppedTimerRef.current);
+      youtubeStoppedTimerRef.current = null;
+    };
   }, [playerState?.now_playing?.video_id]);
+
+  // Play pressed on a song YouTube stopped: it gets the same few seconds, so a
+  // try that brings nothing ends with the same message, not with loading.
+  const wasPlayingRef = useRef(isPlaying);
+  useEffect(() => {
+    const started = isPlaying && !wasPlayingRef.current;
+    wasPlayingRef.current = isPlaying;
+    if (started && youtubeStoppedRef.current) { watchForYouTubeStop(playerState?.now_playing?.video_id); }
+  }, [isPlaying, playerState?.now_playing?.video_id, watchForYouTubeStop]);
 
   // A new play request for the video that is ALREADY loaded. The embed is
   // keyed on the video id, so it is not reloaded and its autoplay never runs
@@ -3782,7 +3854,11 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
   }), [handleStageModeSelect]);
   useEffect(() => registerStageCommands('stage.mode.chat', chatStageCommands), [chatStageCommands, registerStageCommands]);
   useEffect(() => registerStageCommands('stage.mode.browser', browserStageCommands), [browserStageCommands, registerStageCommands]);
+  // Toasts, cards and popovers over the video are found by looking at the page
+  // (utils/nativeVideo.js); this is what is known without looking.
+  const nativeVideoCovered = stageContentMode !== 'music' || displayMode === 'calendar' || browserBlockingUiOpen;
   const musicStageView = (
+    <NativeVideoCoveredContext.Provider value={nativeVideoCovered}>
     <PlayerSection
       nowPlaying={nowPlaying}
       isPlaying={isPlaying}
@@ -3858,6 +3934,7 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
       ProviderEmbed={ProviderEmbed}
       playerState={playerState}
     />
+    </NativeVideoCoveredContext.Provider>
   );
   const phoneStageView = activeCallId ? (
     <PhoneCallPanel

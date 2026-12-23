@@ -32,6 +32,7 @@ origins and the accompanying license text. In particular:
 | ViolaWake temporal CNN | ViolaWake v0.1.0 | Apache-2.0, `violawake_data/trained_models/ViolaWake-LICENSE.txt` and `ui/react-app/public/wake/NOTICE-violawake.txt` |
 | Cormorant Garamond 4.001 | Cormorant Project Authors | OFL-1.1, `ui/react-app/public/licenses/CormorantGaramond-OFL.txt` |
 | Meteocons weather icons | Bas Milius | MIT, `LICENSES/meteocons.txt` |
+| `ui/qt_native/webview2/WebView2Loader.dll` | Microsoft.Web.WebView2 1.0.4402.50 | BSD-3-Clause, `ui/qt_native/webview2/LICENSE.txt`, copyright Microsoft Corporation |
 | Viola icons/logos | Original commissioned Viola artwork | Apache-2.0, `LICENSE`; trademarks remain separate |
 
 Separately downloaded Whisper/Kokoro models and user-selected models are not

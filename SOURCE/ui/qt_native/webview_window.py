@@ -835,6 +835,11 @@ class ViolaBridge(QObject):
     the browser overlay over the media area.
     """
 
+    # The native video player (Windows): what the player page posted, as JSON,
+    # and that it cannot be used, so React goes back to its own iframe.
+    nativeVideoMessage = Signal(str)
+    nativeVideoFailed = Signal(str)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._window: ViolaWebViewWindow | None = None
@@ -842,6 +847,48 @@ class ViolaBridge(QObject):
     def set_window(self, window: ViolaWebViewWindow) -> None:
         """Set the parent window reference for overlay positioning."""
         self._window = window
+        video = getattr(window, "_native_video", None)
+        if video is not None:
+            video.message.connect(self.nativeVideoMessage)
+            video.failed.connect(self.nativeVideoFailed)
+
+    def _native_video(self):
+        """The window's native video player, for calls from Viola's own page only."""
+        if self._window is None or not self._caller_page_is_local():
+            return None
+        return getattr(self._window, "_native_video", None)
+
+    @Slot(result=bool)
+    def nativeVideoAvailable(self) -> bool:
+        """Whether YouTube videos play in the native player on this PC."""
+        video = self._native_video()
+        return video is not None and video.available()
+
+    @Slot(str, result=bool)
+    def openNativeVideo(self, path: str) -> bool:
+        """Load Viola's player page (``/static/webviews/youtube_iframe_v3.html?...``)."""
+        video = self._native_video()
+        return video is not None and video.open(path)
+
+    @Slot(str)
+    def postNativeVideoMessage(self, message: str) -> None:
+        """Send the player page one command, as JSON."""
+        video = self._native_video()
+        if video is not None:
+            video.post(message)
+
+    @Slot(int, int, int, int, bool)
+    def setNativeVideoBounds(self, x: int, y: int, w: int, h: int, visible: bool) -> None:
+        """Where the video goes, and whether anything must be on top of it now."""
+        video = self._native_video()
+        if video is not None:
+            video.set_bounds(x, y, w, h, visible)
+
+    @Slot()
+    def closeNativeVideo(self) -> None:
+        video = self._native_video()
+        if video is not None:
+            video.close()
 
     def _caller_page_is_local(self) -> bool:
         """True only when the page hosting this bridge is a local Viola surface.
@@ -2990,6 +3037,9 @@ class ViolaWebViewWindow(QMainWindow):
             return False
         if getattr(self, "_browser_overlay_placed", False):
             return False  # the agent browser view may cover the corner
+        native_video = getattr(self, "_native_video", None)
+        if native_video is not None and native_video.is_on_screen:
+            return False  # so may the native video player
         stack = getattr(self, "_content_stack", None)
         if stack is not None and stack.currentIndex() != 0:
             return False  # the video surface is showing instead of the page
@@ -3299,6 +3349,7 @@ class ViolaWebViewWindow(QMainWindow):
 
         # Wire ViolaBridge on the main webview page to this window
         # so setBrowserOverlayBounds() calls from React reach our overlay methods.
+        self._install_native_video()
         if hasattr(self._console_page, "_bridge"):
             self._console_page._bridge.set_window(self)
 
@@ -4528,6 +4579,38 @@ class ViolaWebViewWindow(QMainWindow):
         palette.activated.connect(self._open_command_palette_from_browser)
         self._browser_overlay_shortcuts = (esc, palette)
 
+    def _install_native_video(self) -> None:
+        """YouTube videos play in WebView2 on Windows (see ``webview2_player``)."""
+        from ui.qt_native.native_video import NativeVideo
+
+        self._native_video = NativeVideo(
+            self,
+            self.webview,
+            origin=lambda: self._native_video_origin(),
+            is_local_certificate_url=_is_local_viola_certificate_url,
+            open_external=self._open_video_link,
+            open_palette=self._open_command_palette_from_browser,
+            set_fullscreen=self.set_video_fullscreen,
+        )
+        # The page that drives the player is gone or starting over.
+        self.webview.loadStarted.connect(self._native_video.shutdown)
+        self.webview.renderProcessTerminated.connect(lambda *_: self._native_video.shutdown())
+
+    def _native_video_origin(self) -> str:
+        parts = urlparse(self.webview.url().toString())
+        return f"{parts.scheme}://{parts.netloc}"
+
+    def _open_video_link(self, url: str) -> None:
+        """A link the user clicked inside the video, such as the YouTube logo."""
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        validation = validate_external_url(url)
+        if validation["ok"]:
+            QDesktopServices.openUrl(QUrl(str(validation["url"])))
+        else:
+            logger.warning("Native video link not opened: %s", validation)
+
     def _open_command_palette_from_browser(self) -> None:
         webview = getattr(self, "webview", None)
         if webview is None:
@@ -4934,6 +5017,9 @@ class ViolaWebViewWindow(QMainWindow):
         # is stuck: a Windows passkey dialog opened by the agent browser kept a
         # quit hanging for over a minute (1.0.5 build-5 laptop report).
         _arm_quit_watchdog()
+        native_video = getattr(self, "_native_video", None)
+        if native_video is not None:
+            native_video.shutdown()
         watchdog = getattr(self, "_surface_watchdog", None)
         if watchdog is not None:
             watchdog.stop()

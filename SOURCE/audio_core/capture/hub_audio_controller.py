@@ -174,6 +174,24 @@ def _session_is_active(session: object) -> bool:
     return state is None
 
 
+def _capture_target(session: object) -> int:
+    """The PID to capture for this session.
+
+    YouTube videos play in WebView2, whose sound comes from a child process
+    that changes whenever the player is reopened. ProcTap captures a process
+    with its children, so Viola's own PID already covers it; naming the child
+    would restart the capture for several seconds in the middle of a song.
+    """
+    pid = session.ProcessId
+    if pid in _external_audio_pids:
+        return pid
+    try:
+        name = session.Process.name() if session.Process else ""
+    except Exception:  # noqa: BLE001, RUF100 - the process may have just exited
+        name = ""
+    return os.getpid() if name.lower() == "msedgewebview2.exe" else pid
+
+
 def find_audio_child_pid() -> int | None:
     """Find a process with an active audio session from the candidate set.
 
@@ -208,7 +226,7 @@ def find_audio_child_pid() -> int | None:
         active_pids: set[int] = set()
         for session in AudioUtilities.GetAllSessions():
             if session.ProcessId in candidate_pids and _session_is_active(session):
-                active_pids.add(session.ProcessId)
+                active_pids.add(_capture_target(session))
 
         if not active_pids:
             return None
@@ -261,7 +279,7 @@ def find_all_audio_pids() -> list[int]:
         result = []
         for session in AudioUtilities.GetAllSessions():
             if session.ProcessId in candidate_pids and _session_is_active(session):
-                result.append(session.ProcessId)
+                result.append(_capture_target(session))
         return result
 
     except Exception:
