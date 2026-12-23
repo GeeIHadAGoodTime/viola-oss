@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "9d3189584531a004e72110a83a8a11bca9382091",
-  "sha256": "98556ce684f4fe827c64c18748008cac8a9d3a87fb93485e5a32407debf44e3a",
+  "revision": "12c76e9096efb5993f3e89c3fd7e3b7e8b6eb60c",
+  "sha256": "507c931fde701368d539ddcdd036f0865439a9c77e8985b9cfd8537373df50e3",
   "files": [
     {
       "path": ".env.example",
@@ -740,8 +740,8 @@
     },
     {
       "path": "backend/runtime.py",
-      "sha256": "00745b830856ccfe491d9283b2d00e8600f3da1fa5a40313095883f7c9778ea5",
-      "bytes": 4130
+      "sha256": "d67d859fdb73c7045406864408dc89ae9ddae8cd45f0250fb81645988a443bc7",
+      "bytes": 4423
     },
     {
       "path": "backend/security.py",
@@ -1070,8 +1070,8 @@
     },
     {
       "path": "core/http_ssl.py",
-      "sha256": "2220952374abfea9ab079fd259f420d977ef8fd168bd86e93a7adf4ef6af88f8",
-      "bytes": 3284
+      "sha256": "2d073e2e8571f0c1add68210a29cd5a4cb65f0791deaafec05730f02e485526d",
+      "bytes": 4434
     },
     {
       "path": "core/hub_state_authority.py",
