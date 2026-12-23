@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "12c76e9096efb5993f3e89c3fd7e3b7e8b6eb60c",
-  "sha256": "507c931fde701368d539ddcdd036f0865439a9c77e8985b9cfd8537373df50e3",
+  "revision": "3b760c887fa7c65624e6b886e54509623d5049b8",
+  "sha256": "2b49d9a4d9ef903fccda52f7a0818411e15e58ea0edbc1316e4e411bbef0a2fd",
   "files": [
     {
       "path": ".env.example",
@@ -60,8 +60,8 @@
     },
     {
       "path": "LICENSES/asset_inventory.toml",
-      "sha256": "8d555f7c9b7f69d22f1379f39fa37999d383abb3f89891f9900797071451d7e6",
-      "bytes": 17743
+      "sha256": "c560d7768384125567a8f001c7a7d3e77effa7a49816c7a631ca18c6aa23daa2",
+      "bytes": 18153
     },
     {
       "path": "LICENSES/eSpeak-NG-1.52.0-BSD-2-Clause.txt",
@@ -100,8 +100,8 @@
     },
     {
       "path": "NOTICES.md",
-      "sha256": "29ecf21a313277559c070b178c053cb0e15068caa23a7173f9039b293b57b3fd",
-      "bytes": 3478
+      "sha256": "ad419808f14da3b90241ccd51723fa16b4cdcf49c36e4e445599fedd6294171e",
+      "bytes": 3647
     },
     {
       "path": "README.md",
@@ -210,8 +210,8 @@
     },
     {
       "path": "audio_core/capture/hub_audio_controller.py",
-      "sha256": "c9dab4ccf22098c3910e407ac7ffa120639cead1f8f0bd6ac8f02f3a91922e9c",
-      "bytes": 18089
+      "sha256": "55f6860a000e8334f1d977355e2b19937856295b4bd060a812dbd9c79e08ea3c",
+      "bytes": 18837
     },
     {
       "path": "audio_core/capture/proctap_provider.py",
@@ -9979,6 +9979,11 @@
       "bytes": 13885
     },
     {
+      "path": "ui/qt_native/native_video.py",
+      "sha256": "4f6c3bb60a0b6d9dc2be2fc291e9575cc17c6ba10dfc9dacb96e340082df47fb",
+      "bytes": 8614
+    },
+    {
       "path": "ui/qt_native/playback_client.py",
       "sha256": "a9fdbd473d198d4ff0deddfbe0cd02ce4a1b9bd7cd527a2b8ebde8936082efa6",
       "bytes": 2944
@@ -10034,9 +10039,24 @@
       "bytes": 4310
     },
     {
+      "path": "ui/qt_native/webview2/LICENSE.txt",
+      "sha256": "9995174528dba139ca753d02d8667dbec49f65ab17e65c643a914f2b58cfb4a2",
+      "bytes": 1487
+    },
+    {
+      "path": "ui/qt_native/webview2/WebView2Loader.dll",
+      "sha256": "aab9cedc175f7c4173a864e4d8b5708ccde7a2bd5fd07ea7365e85944e6aaff3",
+      "bytes": 195424
+    },
+    {
+      "path": "ui/qt_native/webview2_player.py",
+      "sha256": "a77a436b13e06c17b0fba888de69bce5f16113aa8e4e451ed3a2808ae293c971",
+      "bytes": 24377
+    },
+    {
       "path": "ui/qt_native/webview_window.py",
-      "sha256": "76c95bf9b04464351ff94379d9cc5d116a61204b8200ce09c5b158a7cf9cc2d3",
-      "bytes": 262073
+      "sha256": "2ac72fa7dca576ff5375dd0b5075b057c745e7c1a8d3a97b3374b709cc609a7b",
+      "bytes": 265746
     },
     {
       "path": "ui/qt_native/widgets/connectivity_status.py",
@@ -10195,13 +10215,18 @@
     },
     {
       "path": "ui/react-app/src/SmartDisplay.jsx",
-      "sha256": "9083f3cbae89f36904bdbe871cfd115e5bcef98ee56cd3322b0cdf3c6cd2b2ea",
-      "bytes": 205352
+      "sha256": "e296898838872c15bbb92d802a002636dce9c82c8abbb5fedc5deaf1147a6bf7",
+      "bytes": 209532
     },
     {
       "path": "ui/react-app/src/SmartDisplay.longAnswer.test.jsx",
       "sha256": "efed2236b95de2d723a9d604a355ba94df8bd0148ec405cc3aa55fc0e0d9a090",
       "bytes": 1500
+    },
+    {
+      "path": "ui/react-app/src/SmartDisplay.nativeVideo.test.jsx",
+      "sha256": "a6c436f44a67d38985d04f3ad79af8b3b3141e309daa5570544efb79cef3a7a6",
+      "bytes": 16970
     },
     {
       "path": "ui/react-app/src/SmartDisplay.overlayLifecycle.test.jsx",
@@ -10307,6 +10332,11 @@
       "path": "ui/react-app/src/__tests__/utils/pairingUrl.test.js",
       "sha256": "e42931b069545b19c2e650b5c3e70c725826081ad9c4a6784d211eb2369f87d2",
       "bytes": 1576
+    },
+    {
+      "path": "ui/react-app/src/__tests__/youtubeIframePage.test.js",
+      "sha256": "cde3d302440c99c0f680c41cab60c53ab9bafc37046abf1d715dbe3ce756c125",
+      "bytes": 3217
     },
     {
       "path": "ui/react-app/src/assets/meteocons/animated/clear-day.svg",
@@ -10720,8 +10750,8 @@
     },
     {
       "path": "ui/react-app/src/components/ContentCard.jsx",
-      "sha256": "8a55635dbf9036d73426cf6fa558ee8cec3b548813571ad9ccfe9d8e05403523",
-      "bytes": 28879
+      "sha256": "56080f41cccc069181f1babc2e4e702eab2686c4706f55a726317e6ede08c13b",
+      "bytes": 28939
     },
     {
       "path": "ui/react-app/src/components/ContentCard.test.jsx",
@@ -10885,8 +10915,8 @@
     },
     {
       "path": "ui/react-app/src/components/OnboardingOverlay.jsx",
-      "sha256": "d287c469698b6139cfe8f9b8260a9a279de388778ad51dfb6057ad220ee9cd50",
-      "bytes": 31277
+      "sha256": "6482a4221618873a697835f6c917f790e0afe4594f4f541242e437d4a93a9492",
+      "bytes": 31308
     },
     {
       "path": "ui/react-app/src/components/OnboardingOverlay.stableFrames.test.jsx",
@@ -11195,8 +11225,8 @@
     },
     {
       "path": "ui/react-app/src/components/WorkbenchDropZone.jsx",
-      "sha256": "d2e30ace32b20c8636e8b9abad995ab622828a86e5e7807eaf83f5b25cf703b1",
-      "bytes": 12916
+      "sha256": "0a4a9c1f10f770d7eef1169ab8df159f18e98a220012fef70af5df4f58af9846",
+      "bytes": 12951
     },
     {
       "path": "ui/react-app/src/components/WorkbenchKindIcon.jsx",
@@ -11432,6 +11462,11 @@
       "path": "ui/react-app/src/components/player/MusicCommandInput.test.jsx",
       "sha256": "902dfca318bfad5d86a997a887b3d07f56e457034bdf2b567e86356e22b6948b",
       "bytes": 5382
+    },
+    {
+      "path": "ui/react-app/src/components/player/NativeYouTubePlayer.jsx",
+      "sha256": "4ecc3bc5398381ef343747c6e7f0edea04d66b2ea56df184325a006505ab44a2",
+      "bytes": 3089
     },
     {
       "path": "ui/react-app/src/components/player/PlayerSection.jsx",
@@ -12784,6 +12819,11 @@
       "bytes": 3782
     },
     {
+      "path": "ui/react-app/src/utils/nativeVideo.js",
+      "sha256": "fffb5977ec84ce78c0a8c2b57cac29c6f2421f9917a4fec6c1d8184910d8fc84",
+      "bytes": 6841
+    },
+    {
       "path": "ui/react-app/src/utils/notifications.js",
       "sha256": "3bea7a933b108fd354585858542ed156f9f85e51ac150b4569016242ff8e0e38",
       "bytes": 2017
@@ -13120,8 +13160,8 @@
     },
     {
       "path": "ui/static/webviews/youtube_iframe_v3.html",
-      "sha256": "bacfe66df6b0939d48af6d4943ed37eb8977067b2f03bce4660e3736bfd82d64",
-      "bytes": 50961
+      "sha256": "5fc07ffd4c8b4468010cfd592854c62e0124c4752f84f5afdeec120c336160c2",
+      "bytes": 51669
     },
     {
       "path": "ui/static/webviews/youtube_test.html",
