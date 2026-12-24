@@ -1191,6 +1191,22 @@ def wait_for_scrub(timeout: float = 10.0) -> bool:
     return True
 
 
+def values_version() -> int:
+    """Changes whenever a private value is newly held. Read it before masking a file to write."""
+    with _LOCK:
+        return _RULES_VERSION
+
+
+def note_file_written(masked_with: int) -> None:
+    """After a slow file write: clean up again if a value was held since *masked_with*.
+
+    A file masked before a value was known can land on disk after the clean-up
+    that value started, which then never saw the file.
+    """
+    if values_version() != masked_with:
+        schedule_scrub()
+
+
 def note_task_finished() -> None:
     """After a task: if an address was registered in the last 15 minutes, clean up again.
 
@@ -1210,6 +1226,7 @@ __all__ = [
     "mask",
     "mask_json_line",
     "mask_value",
+    "note_file_written",
     "note_settings_write",
     "note_task_finished",
     "register_address",

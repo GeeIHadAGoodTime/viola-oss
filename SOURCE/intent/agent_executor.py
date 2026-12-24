@@ -90,7 +90,9 @@ from intent.sensitive_values import (
     mask as mask_private_text,
     mask_json_line,
     mask_value as mask_private_values,
+    note_file_written as note_private_file_written,
     note_task_finished as note_private_task_finished,
+    values_version as private_values_version,
 )
 from intent.spin_detector import SpinDetector
 from intent.subagents.lifecycle import (
@@ -2058,7 +2060,11 @@ def _task_log_io_executor() -> ThreadPoolExecutor:
 
 def _guarded_task_log_io(write: Callable[[], None]) -> None:
     try:
+        # Every queued write masks private values itself. One learned while the
+        # write is still on its way to disk needs another clean-up afterwards.
+        masked_with = private_values_version()
         write()
+        note_private_file_written(masked_with)
     except Exception:  # noqa: BLE001, RUF100 - a log write must never surface into a turn
         logger.debug("Agent task log write failed", exc_info=True)
 

@@ -14,6 +14,7 @@ import json
 import logging
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -255,6 +256,35 @@ class WrittenOutTextTests(_Held):
                     with self.subTest(value=value, around=around, written=name):
                         line = str(redact_pii(redact_card_data({"tool_result": written(around.format(value))})))
                         self.assertNotIn(digits, re.sub(r"[ ()+.-]", "", line), line)
+
+
+class LateFileTests(unittest.TestCase):
+    """An address learned while a task file is still on its way to disk."""
+
+    def test_the_file_is_cleaned_after_it_lands(self) -> None:
+        from intent import agent_executor
+
+        sensitive_values._reset_for_tests()
+        self.addCleanup(sensitive_values._reset_for_tests)
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "agent_tasks" / "task.json"
+            log.parent.mkdir()
+
+            def write() -> None:
+                text = sensitive_values.mask("deliver to 4812 Quillmoor Drift")
+                # The address check ends here, and its own clean-up finds no file yet.
+                address = {"street": STREET, "city": CITY, "state": "VT", "zip": ZIP}
+                sensitive_values.register_address("u-test", address)
+                self.assertTrue(sensitive_values.wait_for_scrub())
+                log.write_text(json.dumps({"user_text": text}), encoding="utf-8")
+
+            with mock.patch.object(sensitive_values, "_default_roots", return_value=[Path(folder)]):
+                agent_executor._guarded_task_log_io(write)
+                self.assertTrue(sensitive_values.wait_for_scrub())
+            written = log.read_text(encoding="utf-8")
+        for piece in ("4812", "Quillmoor"):
+            self.assertNotIn(piece, written)
+        self.assertIn("user_text", written)
 
 
 if __name__ == "__main__":
