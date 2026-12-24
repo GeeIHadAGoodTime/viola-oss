@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "3b760c887fa7c65624e6b886e54509623d5049b8",
-  "sha256": "2b49d9a4d9ef903fccda52f7a0818411e15e58ea0edbc1316e4e411bbef0a2fd",
+  "revision": "5f9b085fdfc21ead4fd41f29e5efa63f23ce514e",
+  "sha256": "957f878fdbe57faf659ef03a70eb5feedd7ea843f1c93ae0f1d427a78b13db01",
   "files": [
     {
       "path": ".env.example",
@@ -6499,6 +6499,11 @@
       "bytes": 7082
     },
     {
+      "path": "tests/public/test_startup_window_stays_responsive.py",
+      "sha256": "b2969ef26835ec178adc178dddcb9df7f89ee729d166b194f7e5de0be304a7ed",
+      "bytes": 4554
+    },
+    {
       "path": "tests/public/test_step_logger_status.py",
       "sha256": "f43a8f369828481307fc8031f767240eb0774a80b17b0f54e89fcaff7fdffdf7",
       "bytes": 7499
@@ -10000,8 +10005,8 @@
     },
     {
       "path": "ui/qt_native/startup_controller.py",
-      "sha256": "80deadd41d164cf237b79dcfa251259d437f08159de1b5259f7f5692b09d87bf",
-      "bytes": 36915
+      "sha256": "62fc65dbb39e8b9d833e8e5392158a83ecc11a4579761c77dc7cdd9c2ec92c01",
+      "bytes": 39322
     },
     {
       "path": "ui/qt_native/startup_types.py",
