@@ -91,6 +91,19 @@ def find_audio_child_pid() -> int | None:
         return None
 
 
+def _youtube_player_pid() -> int | None:
+    """The process to capture while a YouTube video is the source, if known.
+
+    The player opens a moment after the play command and reopens after a pause
+    in listening, so the capture has to follow it instead of being told once.
+    """
+    from audio_core.streaming.pipeline_wiring import is_embedded_source_active
+
+    from .source_audio_controller import embedded_player_pid
+
+    return embedded_player_pid() if is_embedded_source_active() else None
+
+
 class ProcTapProvider(AudioCaptureProvider):
     """Audio capture provider using Windows Process Audio Tap.
 
@@ -210,6 +223,10 @@ class ProcTapProvider(AudioCaptureProvider):
         actually dead, the next capture attempt will fail naturally and
         the inner restart loop will re-discover then.
         """
+        player = _youtube_player_pid()
+        if player is not None:
+            return player
+
         with self._lock:
             notified = self._notified_pid
         if notified is not None:
@@ -727,6 +744,14 @@ class ProcTapProvider(AudioCaptureProvider):
                 elif got_meaningful_audio:
                     post_audio_silence_start = None
                     post_audio_last_rescan = None
+
+                # The YouTube player opened, or was reopened, after this
+                # capture started.
+                player = _youtube_player_pid()
+                if player is not None and player != pid:
+                    switch_pid = player
+                    logger.info("ProcTap: YouTube plays in PID %d, not %d - switching", player, pid)
+                    break
 
                 # Bug #29 Fix 2: check for externally-notified PID during
                 # active capture.  This lets the mute worker's PID discovery

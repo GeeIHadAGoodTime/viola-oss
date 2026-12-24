@@ -33,6 +33,14 @@ def include_pid(pid: int) -> None:
     _hub().include_pid(pid)
 
 
+def embedded_player_pid() -> int | None:
+    return _hub().embedded_player_pid()
+
+
+def set_embedded_player_pid(pid: int | None) -> None:
+    _hub().set_embedded_player_pid(pid)
+
+
 def find_audio_child_pid() -> int | None:
     return _hub().find_audio_child_pid()
 
@@ -48,10 +56,12 @@ def __getattr__(name: str) -> Any:
 
 
 __all__ = [
+    "embedded_player_pid",
     "exclude_pid",
     "find_all_audio_pids",
     "find_audio_child_pid",
     "include_pid",
     "register_external_audio_pid",
+    "set_embedded_player_pid",
     "unregister_external_audio_pid",
 ]

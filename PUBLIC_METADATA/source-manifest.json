@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "3140e0dc9a7d9cd507e894dda294d44ecec17eb1",
-  "sha256": "5027fb7e76384d4ef51ee9c22ac472514bfc23d0861862232fc1a8ef4397e6ea",
+  "revision": "7bcbd2e6e3fd6e946b5ce703b3b1632768df33cd",
+  "sha256": "1cdc10db4e3d0311fde681a06ef658001e08c45cf134fa0f173950e085ba93ae",
   "files": [
     {
       "path": ".env.example",
@@ -180,8 +180,8 @@
     },
     {
       "path": "audio_core/capture/_proctap_subprocess.py",
-      "sha256": "2a86d8cdca1b33c4aa22438c66682ee213e134b1a5596d24931ad1c2046e7d69",
-      "bytes": 36815
+      "sha256": "e1cee1424607cad97ef0602a8839fcec4244f2757b94819c39ba64021d35f6b2",
+      "bytes": 36923
     },
     {
       "path": "audio_core/capture/_proctap_worker_entry.py",
@@ -210,13 +210,13 @@
     },
     {
       "path": "audio_core/capture/hub_audio_controller.py",
-      "sha256": "55f6860a000e8334f1d977355e2b19937856295b4bd060a812dbd9c79e08ea3c",
-      "bytes": 18837
+      "sha256": "d8fd4726f9c60fffa5331a894f8345de2d1e90988589a34f7943a37ee036356a",
+      "bytes": 19336
     },
     {
       "path": "audio_core/capture/proctap_provider.py",
-      "sha256": "75c8507a7302e4eace05e617aa6adda6f07b1371c3a0af29cf5ab89298819ace",
-      "bytes": 47428
+      "sha256": "0b26d3fd232cfaefe1742924ed31410cdd55f3d1d4e346bec062b4e009094792",
+      "bytes": 48407
     },
     {
       "path": "audio_core/capture/pulse_monitor.py",
@@ -225,8 +225,8 @@
     },
     {
       "path": "audio_core/capture/source_audio_controller.py",
-      "sha256": "4ce9a3a72621033b880f52934e4f64137c5d6351fa814913a058c2f990cfea09",
-      "bytes": 1352
+      "sha256": "60d686b04e7dee8a493c3fcd4b9f42f61f3b0e15f504af02f6649f48765fdb77",
+      "bytes": 1589
     },
     {
       "path": "audio_core/capture/system_audio_aec_reference.py",
@@ -3260,8 +3260,8 @@
     },
     {
       "path": "music/runtime/playback_executor.py",
-      "sha256": "21cbb3b00e1bb20b87b91f3c0d833920d111d7e5a0a00a76647dc2c2838fee23",
-      "bytes": 43309
+      "sha256": "8f6903337416a12f62c26dec8da2cba26e30af15862bfaed5e9b1a04f9439818",
+      "bytes": 43534
     },
     {
       "path": "music/runtime/provider_orchestrator.py",
@@ -6457,6 +6457,11 @@
       "path": "tests/public/test_romance_qualification_packet.py",
       "sha256": "f255a5579e35d65d6917c4b769a09b22c59ff86d6a92a84291e2bb03936ca1be",
       "bytes": 15060
+    },
+    {
+      "path": "tests/public/test_rooms_hear_youtube.py",
+      "sha256": "5f9939a677a3240f40a7d550179139b5f9983b080965c2856d6e23851b3e93a8",
+      "bytes": 4224
     },
     {
       "path": "tests/public/test_saved_chat_speech_dispatch.py",
@@ -9990,8 +9995,8 @@
     },
     {
       "path": "ui/qt_native/native_video.py",
-      "sha256": "4f6c3bb60a0b6d9dc2be2fc291e9575cc17c6ba10dfc9dacb96e340082df47fb",
-      "bytes": 8614
+      "sha256": "1e40d12b7230084500022b733e243e786b6b08483954eb39be4c5da3c0fd1248",
+      "bytes": 9061
     },
     {
       "path": "ui/qt_native/playback_client.py",
@@ -10060,8 +10065,8 @@
     },
     {
       "path": "ui/qt_native/webview2_player.py",
-      "sha256": "a77a436b13e06c17b0fba888de69bce5f16113aa8e4e451ed3a2808ae293c971",
-      "bytes": 24377
+      "sha256": "02b52625fecc4b75e27ca09c5ed5ef2055e50d00d38c562176f10e44fa463c19",
+      "bytes": 24428
     },
     {
       "path": "ui/qt_native/webview_window.py",
