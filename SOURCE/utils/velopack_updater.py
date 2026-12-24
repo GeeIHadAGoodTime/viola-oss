@@ -62,6 +62,10 @@ logger = get_logger(__name__)
 # lower-cased (matches scripts/build_velopack_release.ps1's $vpkChannel rule).
 _STABLE_VELOPACK_CHANNEL = "win"
 
+# How many small update packages to chain before taking the full one instead
+# (Velopack's own default).
+_MAX_DELTAS_BEFORE_FULL_PACKAGE = 10
+
 
 class VelopackError(RuntimeError):
     """Base class for Velopack adapter failures."""
@@ -214,20 +218,19 @@ class VelopackUpdater:
         options_cls = getattr(velopack, "UpdateOptions", None)
         try:
             if options_cls is not None:
-                opts = options_cls()
                 # Default-deny downgrade: the offered/forced policy never wants a
                 # silent downgrade, and AllowVersionDowngrade=False is the
-                # Velopack-level enforcement of "downgrade blocked". If we cannot
-                # set this gate (a renamed/removed attribute in some velopack
-                # build), we must NOT construct a manager that silently uses a
-                # permissive default — fail closed rather than risk a downgrade.
-                try:
-                    opts.AllowVersionDowngrade = self.allow_downgrade
-                    opts.ExplicitChannel = self.channel
-                except AttributeError as exc:
-                    raise VelopackApplyError(
-                        "Could not set UpdateOptions safety gates " "(AllowVersionDowngrade/ExplicitChannel): %s" % exc
-                    ) from exc
+                # Velopack-level enforcement of "downgrade blocked". The class
+                # takes its values when it is made and has no defaults for the
+                # first two: calling it empty raised TypeError, so the update
+                # button failed on every install up to 1.0.5. A velopack build
+                # that rejects these arguments raises here (fail closed) rather
+                # than giving a manager with a permissive default.
+                opts = options_cls(
+                    AllowVersionDowngrade=self.allow_downgrade,
+                    MaximumDeltasBeforeFallback=_MAX_DELTAS_BEFORE_FULL_PACKAGE,
+                    ExplicitChannel=self.channel,
+                )
                 self._manager = velopack.UpdateManager(self.feed_url, opts)
             else:
                 self._manager = velopack.UpdateManager(self.feed_url)

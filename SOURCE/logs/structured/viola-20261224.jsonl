@@ -1,0 +1,72 @@
+{"ts": "2026-12-24T06:28:27.787138+00:00", "level": "DEBUG", "logger": "tzlocal", "message": "Looking up time zone info from registry"}
+{"ts": "2026-12-24T06:28:27.838102+00:00", "level": "INFO", "logger": "viola.config.settings_validation", "message": "VIOLA_ADMIN_TOKEN is not configured; admin API requests will fail closed.", "extra": {"asctime": "2026-12-24 00:28:27"}}
+{"ts": "2026-12-24T06:28:27.842592+00:00", "level": "INFO", "logger": "viola.config", "message": "Config loaded: {\"env\": \"dev\", \"build_profile\": \"personal\", \"api_host\": \"[REDACTED:IP]\", \"api_port\": 8756, \"base_url\": \"http://[REDACTED:IP]:8756\"}", "extra": {"asctime": "2026-12-24 00:28:27"}}
+{"ts": "2026-12-24T06:28:30.183914+00:00", "level": "WARNING", "logger": "velopack.manager", "message": "Using explicit locator configuration, ignoring auto-locate.", "extra": {"asctime": "2026-12-24 00:28:30"}}
+{"ts": "2026-12-24T06:28:30.198213+00:00", "level": "INFO", "logger": "velopack.locator", "message": "Root directory 'C:\\Users\\jihad\\AppData\\Local\\Temp\\tmp3q8xxqx_' writable: true", "extra": {"asctime": "2026-12-24 00:28:30"}}
+{"ts": "2026-12-24T06:28:30.201238+00:00", "level": "INFO", "logger": "velopack.locator", "message": "Using root packages directory: C:\\Users\\jihad\\AppData\\Local\\Temp\\tmp3q8xxqx_\\packages", "extra": {"asctime": "2026-12-24 00:28:30"}}
+{"ts": "2026-12-24T06:28:30.213204+00:00", "level": "INFO", "logger": "velopack.locator", "message": "Auto-locating app manifest...", "extra": {"asctime": "2026-12-24 00:28:30"}}
+{"ts": "2026-12-24T06:28:30.214771+00:00", "level": "INFO", "logger": "velopack.locator", "message": "Auto-locating app manifest...", "extra": {"asctime": "2026-12-24 00:28:30"}}
+{"ts": "2026-12-24T06:28:30.726892+00:00", "level": "DEBUG", "logger": "tzlocal", "message": "Looking up time zone info from registry"}
+{"ts": "2026-12-24T06:28:30.857683+00:00", "level": "INFO", "logger": "viola.config.settings_validation", "message": "VIOLA_ADMIN_TOKEN is not configured; admin API requests will fail closed.", "extra": {"asctime": "2026-12-24 00:28:30"}}
+{"ts": "2026-12-24T06:28:30.862217+00:00", "level": "INFO", "logger": "viola.config", "message": "Config loaded: {\"env\": \"dev\", \"build_profile\": \"personal\", \"api_host\": \"[REDACTED:IP]\", \"api_port\": 8756, \"base_url\": \"http://[REDACTED:IP]:8756\"}", "extra": {"asctime": "2026-12-24 00:28:30"}}
+{"ts": "2026-12-24T06:28:31.737245+00:00", "level": "WARNING", "logger": "velopack.manager", "message": "Using explicit locator configuration, ignoring auto-locate.", "extra": {"asctime": "2026-12-24 00:28:31"}}
+{"ts": "2026-12-24T06:28:31.748071+00:00", "level": "INFO", "logger": "velopack.locator", "message": "Root directory 'D:\\viola-build-w\\rt\\velo' writable: true", "extra": {"asctime": "2026-12-24 00:28:31"}}
+{"ts": "2026-12-24T06:28:31.750611+00:00", "level": "INFO", "logger": "velopack.locator", "message": "Using root packages directory: D:\\viola-build-w\\rt\\velo\\packages", "extra": {"asctime": "2026-12-24 00:28:31"}}
+{"ts": "2026-12-24T06:28:31.753548+00:00", "level": "INFO", "logger": "velopack.manager", "message": "Chosen channel for updates: \"win\" (explicit=Some(\"win\"), memorized=\"win\")", "extra": {"asctime": "2026-12-24 00:28:31"}}
+{"ts": "2026-12-24T06:28:31.758430+00:00", "level": "INFO", "logger": "velopack.locator", "message": "Generated new staging userId: 9b70fc65-e685-4b52-8892-98c5f4bc03a5", "extra": {"asctime": "2026-12-24 00:28:31"}}
+{"ts": "2026-12-24T06:28:31.761783+00:00", "level": "INFO", "logger": "velopack.sources.http", "message": "Downloading releases for channel win from: https://useviola.com/updates/win/releases.win.json?localVersion=1.0.4&id=com.useviola.Viola&stagingId=9b70fc65-e685-4b52-8892-98c5f4bc03a5", "extra": {"asctime": "2026-12-24 00:28:31"}}
+{"ts": "2026-12-24T06:28:31.765711+00:00", "level": "DEBUG", "logger": "ureq_proto.client", "message": "Call<Prepare>"}
+{"ts": "2026-12-24T06:28:31.766671+00:00", "level": "DEBUG", "logger": "ureq.run", "message": "GET https://useviola.com/******"}
+{"ts": "2026-12-24T06:28:31.773144+00:00", "level": "DEBUG", "logger": "ureq.unversioned.resolver", "message": "Resolved: ArrayVec { len: 4, arr: [[2606:4700:3034::ac43:da7c]:443, [2606:4700:3037::6815:2dc1]:443, [REDACTED:IP]:443, [REDACTED:IP]:443] }"}
+{"ts": "2026-12-24T06:28:31.788421+00:00", "level": "DEBUG", "logger": "ureq.unversioned.transport.tcp", "message": "Connected TcpStream to [2606:4700:3034::ac43:da7c]:443"}
+{"ts": "2026-12-24T06:28:31.790438+00:00", "level": "DEBUG", "logger": "rustls.client.hs", "message": "No cached session for DnsName(\"useviola.com\")"}
+{"ts": "2026-12-24T06:28:31.791954+00:00", "level": "DEBUG", "logger": "rustls.client.hs", "message": "Not resuming any session"}
+{"ts": "2026-12-24T06:28:31.793910+00:00", "level": "DEBUG", "logger": "ureq.tls.rustls", "message": "Wrapped TLS"}
+{"ts": "2026-12-24T06:28:31.794889+00:00", "level": "DEBUG", "logger": "ureq_proto.client", "message": "Call<SendRequest>"}
+{"ts": "2026-12-24T06:28:31.795863+00:00", "level": "DEBUG", "logger": "ureq.run", "message": "Request { method: GET, uri: https://useviola.com/******, version: HTTP/1.1, headers: {\"accept-encoding\": \"gzip\", \"user-agent\": \"ureq/3.3.0\", \"accept\": \"*/*\", \"host\": \"useviola.com\"} }"}
+{"ts": "2026-12-24T06:28:31.823938+00:00", "level": "DEBUG", "logger": "rustls.client.hs", "message": "Using ciphersuite TLS13_AES_256_GCM_SHA384"}
+{"ts": "2026-12-24T06:28:31.824905+00:00", "level": "DEBUG", "logger": "rustls.client.tls13", "message": "Not resuming"}
+{"ts": "2026-12-24T06:28:31.825881+00:00", "level": "DEBUG", "logger": "rustls.client.tls13", "message": "TLS1.3 encrypted extensions: ServerExtensions { server_name_ack: (), unknown_extensions: {}, .. }"}
+{"ts": "2026-12-24T06:28:31.826858+00:00", "level": "DEBUG", "logger": "rustls.client.hs", "message": "ALPN protocol is None"}
+{"ts": "2026-12-24T06:28:31.830365+00:00", "level": "DEBUG", "logger": "ureq_proto.client", "message": "Call<RecvResponse>"}
+{"ts": "2026-12-24T06:28:32.117621+00:00", "level": "DEBUG", "logger": "ureq_proto.client", "message": "Call<RecvBody>"}
+{"ts": "2026-12-24T06:28:32.118597+00:00", "level": "DEBUG", "logger": "ureq.run", "message": "Response { status: 200, version: HTTP/1.1, headers: {\"date\": \"Thu, 24 Dec 2026 06:28:33 GMT\", \"content-type\": \"application/json; charset=utf-8\", \"transfer-encoding\": \"chunked\", \"connection\": \"keep-alive\", \"content-encoding\": \"gzip\", \"server\": \"cloudflare\", \"<NOTICE>\": \"14 HEADERS ARE REDACTED\"} }"}
+{"ts": "2026-12-24T06:28:32.121466+00:00", "level": "DEBUG", "logger": "ureq.body", "message": "Decoding gzip"}
+{"ts": "2026-12-24T06:28:32.122575+00:00", "level": "DEBUG", "logger": "ureq_proto.client", "message": "Call<Cleanup>"}
+{"ts": "2026-12-24T06:28:32.122575+00:00", "level": "DEBUG", "logger": "ureq.pool", "message": "Return to pool: PoolKey { scheme: \"https\", authority: useviola.com, proxy: None }"}
+{"ts": "2026-12-24T06:28:32.124080+00:00", "level": "INFO", "logger": "velopack.manager", "message": "Chosen channel for updates: \"win\" (explicit=Some(\"win\"), memorized=\"win\")", "extra": {"asctime": "2026-12-24 00:28:32"}}
+{"ts": "2026-12-24T06:28:32.127015+00:00", "level": "DEBUG", "logger": "velopack.manager", "message": "Found full release: com.useviola.Viola-1.0.5-full.nupkg (1.0.5)."}
+{"ts": "2026-12-24T06:28:32.127992+00:00", "level": "DEBUG", "logger": "velopack.manager", "message": "Found full release: com.useviola.Viola-1.0.4-full.nupkg (1.0.4)."}
+{"ts": "2026-12-24T06:28:32.127992+00:00", "level": "DEBUG", "logger": "velopack.manager", "message": "Latest remote release: com.useviola.Viola-1.0.5-full.nupkg (1.0.5)."}
+{"ts": "2026-12-24T06:28:32.129498+00:00", "level": "INFO", "logger": "velopack.manager", "message": "Found newer remote release available (1.0.4 -> 1.0.5).", "extra": {"asctime": "2026-12-24 00:28:32"}}
+{"ts": "2026-12-24T06:28:32.131529+00:00", "level": "INFO", "logger": "velopack.locator", "message": "Searching for local packages in: \"D:\\\\viola-build-w\\\\rt\\\\velo\\\\packages\"", "extra": {"asctime": "2026-12-24 00:28:32"}}
+{"ts": "2026-12-24T06:28:32.134487+00:00", "level": "INFO", "logger": "velopack.manager", "message": "There is no local/base package available for this update, so delta updates will be disabled.", "extra": {"asctime": "2026-12-24 00:28:32"}}
+{"ts": "2026-12-24T06:28:32.136446+00:00", "level": "INFO", "logger": "velopack.locator", "message": "Attempting to acquire exclusive lock on packages directory (non-blocking)...", "extra": {"asctime": "2026-12-24 00:28:32"}}
+{"ts": "2026-12-24T06:28:32.140428+00:00", "level": "INFO", "logger": "velopack.sources.http", "message": "About to download from URL 'https://useviola.com/updates/win/com.useviola.Viola-1.0.5-full.nupkg' to file '\"D:\\\\viola-build-w\\\\rt\\\\velo\\\\packages\\\\com.useviola.Viola-1.0.5-full.partial\"'", "extra": {"asctime": "2026-12-24 00:28:32"}}
+{"ts": "2026-12-24T06:28:32.143363+00:00", "level": "DEBUG", "logger": "ureq_proto.client", "message": "Call<Prepare>"}
+{"ts": "2026-12-24T06:28:32.144868+00:00", "level": "DEBUG", "logger": "ureq.run", "message": "GET https://useviola.com/******"}
+{"ts": "2026-12-24T06:28:32.145850+00:00", "level": "DEBUG", "logger": "ureq.unversioned.resolver", "message": "Resolved: ArrayVec { len: 4, arr: [[2606:4700:3034::ac43:da7c]:443, [2606:4700:3037::6815:2dc1]:443, [REDACTED:IP]:443, [REDACTED:IP]:443] }"}
+{"ts": "2026-12-24T06:28:32.160247+00:00", "level": "DEBUG", "logger": "ureq.unversioned.transport.tcp", "message": "Connected TcpStream to [2606:4700:3034::ac43:da7c]:443"}
+{"ts": "2026-12-24T06:28:32.161228+00:00", "level": "DEBUG", "logger": "rustls.client.hs", "message": "No cached session for DnsName(\"useviola.com\")"}
+{"ts": "2026-12-24T06:28:32.162210+00:00", "level": "DEBUG", "logger": "rustls.client.hs", "message": "Not resuming any session"}
+{"ts": "2026-12-24T06:28:32.162210+00:00", "level": "DEBUG", "logger": "ureq.tls.rustls", "message": "Wrapped TLS"}
+{"ts": "2026-12-24T06:28:32.163187+00:00", "level": "DEBUG", "logger": "ureq_proto.client", "message": "Call<SendRequest>"}
+{"ts": "2026-12-24T06:28:32.164163+00:00", "level": "DEBUG", "logger": "ureq.run", "message": "Request { method: GET, uri: https://useviola.com/******, version: HTTP/1.1, headers: {\"accept-encoding\": \"gzip\", \"user-agent\": \"ureq/3.3.0\", \"accept\": \"*/*\", \"host\": \"useviola.com\"} }"}
+{"ts": "2026-12-24T06:28:32.184602+00:00", "level": "DEBUG", "logger": "rustls.client.hs", "message": "Using ciphersuite TLS13_AES_256_GCM_SHA384"}
+{"ts": "2026-12-24T06:28:32.185569+00:00", "level": "DEBUG", "logger": "rustls.client.tls13", "message": "Not resuming"}
+{"ts": "2026-12-24T06:28:32.186581+00:00", "level": "DEBUG", "logger": "rustls.client.tls13", "message": "TLS1.3 encrypted extensions: ServerExtensions { server_name_ack: (), unknown_extensions: {}, .. }"}
+{"ts": "2026-12-24T06:28:32.187574+00:00", "level": "DEBUG", "logger": "rustls.client.hs", "message": "ALPN protocol is None"}
+{"ts": "2026-12-24T06:28:32.189545+00:00", "level": "DEBUG", "logger": "ureq_proto.client", "message": "Call<RecvResponse>"}
+{"ts": "2026-12-24T06:28:32.431889+00:00", "level": "DEBUG", "logger": "ureq_proto.client", "message": "Call<RecvBody>"}
+{"ts": "2026-12-24T06:28:32.432863+00:00", "level": "DEBUG", "logger": "ureq.run", "message": "Response { status: 200, version: HTTP/1.1, headers: {\"date\": \"Thu, 24 Dec 2026 06:28:33 GMT\", \"content-type\": \"application/octet-stream\", \"content-length\": \"953908415\", \"connection\": \"keep-alive\", \"server\": \"cloudflare\", \"<NOTICE>\": \"15 HEADERS ARE REDACTED\"} }"}
+{"ts": "2026-12-24T06:28:56.871397+00:00", "level": "DEBUG", "logger": "ureq_proto.client", "message": "Call<Cleanup>"}
+{"ts": "2026-12-24T06:28:56.872407+00:00", "level": "DEBUG", "logger": "ureq.pool", "message": "Return to pool: PoolKey { scheme: \"https\", authority: useviola.com, proxy: None }"}
+{"ts": "2026-12-24T06:29:00.880614+00:00", "level": "INFO", "logger": "velopack.manager", "message": "Successfully downloaded file: '\"D:\\\\viola-build-w\\\\rt\\\\velo\\\\packages\\\\com.useviola.Viola-1.0.5-full.partial\"'", "extra": {"asctime": "2026-12-24 00:29:00"}}
+{"ts": "2026-12-24T06:29:00.885058+00:00", "level": "INFO", "logger": "velopack.manager", "message": "Renaming partial file to final target: '\"D:\\\\viola-build-w\\\\rt\\\\velo\\\\packages\\\\com.useviola.Viola-1.0.5-full.nupkg\"'", "extra": {"asctime": "2026-12-24 00:29:00"}}
+{"ts": "2026-12-24T06:29:03.113966+00:00", "level": "DEBUG", "logger": "velopack.bundle", "message": "Loading bundle from file '\"D:\\\\viola-build-w\\\\rt\\\\velo\\\\packages\\\\com.useviola.Viola-1.0.5-full.nupkg\"'..."}
+{"ts": "2026-12-24T06:29:03.170496+00:00", "level": "INFO", "logger": "velopack.manager", "message": "Bundle loaded successfully.", "extra": {"asctime": "2026-12-24 00:29:03"}}
+{"ts": "2026-12-24T06:29:03.172779+00:00", "level": "DEBUG", "logger": "velopack.bundle", "message": "Extracting zip file to path: \"D:\\\\viola-build-w\\\\rt\\\\velo\\\\Update.exe\""}
+{"ts": "2026-12-24T06:29:03.173746+00:00", "level": "DEBUG", "logger": "velopack.bundle", "message": "Writing file to disk with 64k buffer: \"D:\\\\viola-build-w\\\\rt\\\\velo\\\\Update.exe\""}
+{"ts": "2026-12-24T06:29:10.861500+00:00", "level": "INFO", "logger": "velopack.locator", "message": "Searching for local packages in: \"D:\\\\viola-build-w\\\\rt\\\\velo\\\\packages\"", "extra": {"asctime": "2026-12-24 00:29:10"}}
+{"ts": "2026-12-24T06:29:10.865520+00:00", "level": "DEBUG", "logger": "velopack.bundle", "message": "Loading bundle from file '\"D:\\\\viola-build-w\\\\rt\\\\velo\\\\packages\\\\com.useviola.Viola-1.0.5-full.nupkg\"'..."}
+{"ts": "2026-12-24T06:29:10.905592+00:00", "level": "INFO", "logger": "velopack.locator", "message": "Found 1.0.5: '\"D:\\\\viola-build-w\\\\rt\\\\velo\\\\packages\\\\com.useviola.Viola-1.0.5-full.nupkg\"'", "extra": {"asctime": "2026-12-24 00:29:10"}}
