@@ -336,6 +336,7 @@ class WebView2Player(QObject):
     the video, such as the YouTube logo.
     """
 
+    ready = Signal()
     message = Signal(str)
     failed = Signal(str)
     fullscreen_changed = Signal(bool)
@@ -507,6 +508,7 @@ class WebView2Player(QObject):
                 self.navigate(url)
                 self._pending_messages = messages
             logger.info("WebView2 player ready (browser process %s)", self.browser_process_id())
+            self.ready.emit()
         except OSError as exc:
             logger.warning("WebView2 player setup failed: %s", exc)
             self._fail("setup_failed")

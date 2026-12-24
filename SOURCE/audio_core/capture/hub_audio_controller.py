@@ -42,6 +42,19 @@ _external_audio_pids: set[int] = set()
 # otherwise be recaptured.
 _excluded_pids: set[int] = set()
 
+# Browser process of the YouTube player window while it is open (Windows).
+_embedded_player_pid: int | None = None
+
+
+def set_embedded_player_pid(pid: int | None) -> None:
+    """Tell the capture which process plays YouTube; ``None`` once it closed."""
+    global _embedded_player_pid
+    _embedded_player_pid = pid
+
+
+def embedded_player_pid() -> int | None:
+    return _embedded_player_pid
+
 
 def register_external_audio_pid(pid: int) -> None:
     """Register an external process PID as a valid audio capture target.
@@ -177,10 +190,10 @@ def _session_is_active(session: object) -> bool:
 def _capture_target(session: object) -> int:
     """The PID to capture for this session.
 
-    YouTube videos play in WebView2, whose sound comes from a child process
-    that changes whenever the player is reopened. ProcTap captures a process
-    with its children, so Viola's own PID already covers it; naming the child
-    would restart the capture for several seconds in the middle of a song.
+    YouTube videos play in WebView2, whose sound comes from a child of its
+    browser process. ProcTap captures a process with its children, but Viola's
+    own PID does not cover WebView2 (measured: silence), so name the browser
+    process. It stays the same for as long as the player is open.
     """
     pid = session.ProcessId
     if pid in _external_audio_pids:
@@ -189,7 +202,9 @@ def _capture_target(session: object) -> int:
         name = session.Process.name() if session.Process else ""
     except Exception:  # noqa: BLE001, RUF100 - the process may have just exited
         name = ""
-    return os.getpid() if name.lower() == "msedgewebview2.exe" else pid
+    if name.lower() == "msedgewebview2.exe" and _embedded_player_pid is not None:
+        return _embedded_player_pid
+    return pid
 
 
 def find_audio_child_pid() -> int | None:
@@ -202,7 +217,7 @@ def find_audio_child_pid() -> int | None:
     Priority order (Bug #29 Fix 5):
     1. Externally registered PIDs (e.g. Spotify CDP Chrome)
     2. Viola's own PID (local file playback via sounddevice)
-    3. Any other child process (QtWebEngine renderer, etc.)
+    3. Any other child process (the YouTube player, etc.)
 
     Returns:
         PID with an active audio session, or None.
@@ -533,6 +548,8 @@ def unmute_all_child_sessions() -> int:
 
 
 __all__ = [
+    "embedded_player_pid",
+    "set_embedded_player_pid",
     "QUIET_VOLUME",
     "exclude_pid",
     "find_all_audio_pids",

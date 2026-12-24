@@ -824,34 +824,36 @@ class SubprocessProcTap:
         self._stop_event.set()
 
         # Signal child to exit
-        if self._parent_conn is not None:
+        parent_conn = self._parent_conn
+        if parent_conn is not None:
             try:
-                self._parent_conn.send_bytes(MSG_DIE + struct.pack("<I", 0))
+                parent_conn.send_bytes(MSG_DIE + struct.pack("<I", 0))
             except (OSError, EOFError) as exc:
                 logger.debug("ProcTap subprocess shutdown signal skipped: %s", exc)
 
         # Wait for process to exit
-        if self._process is not None:
-            self._process.join(timeout=5.0)
-            if self._process.is_alive():
-                self._process.kill()
-                self._process.join(timeout=2.0)
-            if hasattr(self._process, "close"):
-                self._process.close()
-            self._process = None
+        # Taken out first: the capture thread and provider.stop() can both get here.
+        process, self._process = self._process, None
+        if process is not None:
+            process.join(timeout=5.0)
+            if process.is_alive():
+                process.kill()
+                process.join(timeout=2.0)
+            if hasattr(process, "close"):
+                process.close()
 
         # Close pipe
-        if self._parent_conn is not None:
+        parent_conn, self._parent_conn = self._parent_conn, None
+        if parent_conn is not None:
             try:
-                self._parent_conn.close()
+                parent_conn.close()
             except OSError as exc:
                 logger.debug("ProcTap subprocess pipe close failed: %s", exc)
-            self._parent_conn = None
 
         # Wait for reader thread
-        if self._reader_thread is not None:
-            self._reader_thread.join(timeout=3.0)
-            self._reader_thread = None
+        reader_thread, self._reader_thread = self._reader_thread, None
+        if reader_thread is not None:
+            reader_thread.join(timeout=3.0)
 
         with self._lock:
             logger.info(
@@ -878,7 +880,8 @@ class SubprocessProcTap:
             return self._chunks_received
 
     def is_alive(self) -> bool:
-        return self._process is not None and self._process.is_alive()
+        process = self._process
+        return process is not None and process.is_alive()
 
     def _read_loop(self) -> None:
         """Read PCM frames from the subprocess pipe and deliver to callback."""
@@ -890,7 +893,7 @@ class SubprocessProcTap:
             try:
                 if not conn.poll(timeout=0.5):
                     # Check if subprocess died
-                    if self._process is not None and not self._process.is_alive():
+                    if not self.is_alive():
                         logger.warning("ProcTap subprocess exited unexpectedly")
                         break
                     continue

@@ -381,14 +381,17 @@ class PlaybackExecutor:
             effective_mode,
         )
 
-        # Tell ProcTap to target self-PID immediately. ProcTap will use its
-        # extended silence timeout for notified PIDs, so it waits until YouTube
-        # starts rendering audio instead of failing early.
+        # Tell ProcTap which process will play. ProcTap will use its extended
+        # silence timeout for notified PIDs, so it waits until YouTube starts
+        # rendering audio instead of failing early. The first video's player is
+        # not open yet; ProcTap moves to it as soon as it is.
         try:
+            from audio_core.capture.source_audio_controller import embedded_player_pid
             from audio_core.streaming.pipeline_wiring import notify_proctap_pid
 
-            notify_proctap_pid(os.getpid())
-            self._logger.info("EMBEDDED_DEFER: notified ProcTap to target self-PID %d", os.getpid())
+            target_pid = embedded_player_pid() or os.getpid()
+            notify_proctap_pid(target_pid)
+            self._logger.info("EMBEDDED_DEFER: notified ProcTap to target PID %d", target_pid)
         except (ImportError, RuntimeError, AttributeError, TypeError, ValueError) as exc:
             self._logger.warning("EMBEDDED_DEFER: notify_proctap_pid failed: %s", exc)
 

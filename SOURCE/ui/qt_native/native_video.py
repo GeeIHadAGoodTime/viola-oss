@@ -36,6 +36,13 @@ def is_player_url(url: str, origin: str) -> bool:
         return False
 
 
+def _tell_capture(pid: int | None) -> None:
+    """Music for other rooms is captured from the player's own process."""
+    from audio_core.capture.source_audio_controller import set_embedded_player_pid
+
+    set_embedded_player_pid(pid)
+
+
 class NativeVideo(QObject):
     """The one native video player of the main window."""
 
@@ -134,6 +141,7 @@ class NativeVideo(QObject):
         self._leave_fullscreen()
         player, self._player = self._player, None
         if player is not None:
+            _tell_capture(None)
             player.close()
             player.deleteLater()
 
@@ -169,6 +177,7 @@ class NativeVideo(QObject):
             open_external=self._open_external,
             parent=self,
         )
+        player.ready.connect(self._on_ready)
         player.message.connect(self._on_message)
         player.failed.connect(self._on_failed)
         player.fullscreen_changed.connect(self._on_fullscreen)
@@ -203,6 +212,10 @@ class NativeVideo(QObject):
             QRect(left, top, round(rect.width() * ratio), round(rect.height() * ratio)),
             shown,
         )
+
+    def _on_ready(self) -> None:
+        if self._player is not None:
+            _tell_capture(self._player.browser_process_id())
 
     def _on_message(self, text: str) -> None:
         if self._open:
