@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib
 import socket
 import threading
 import time
@@ -22,6 +23,19 @@ _PORT_POLL_INTERVAL_S: float = 0.4
 
 # Delay before checking whether deferred voice init succeeded
 _VOICE_HEALTH_CHECK_DELAY_S: float = 10.0
+
+# Modules the ``ready`` slots import on the Qt main thread (viola_qt._wire_*).
+# Loading them takes seconds on a cold or slow disk, so load them first.
+_READY_SLOT_MODULES: tuple[str, ...] = (
+    "music.runtime.embedded_playback",
+    "music.providers.browser.provider",
+    "music.providers.browser.auth_manager",
+    "services.browser_overlay_controller",
+    "services.agent_frame_streamer",
+    "mcp_servers.browser_cdp.server",
+    "utils.update_checker",
+    "utils.velopack_updater",
+)
 
 
 class _EmitDebugEventProtocol(Protocol):
@@ -65,6 +79,27 @@ def _emit_debug(signal_name: str, payload: dict[str, Any]) -> None:
             _emit_debug_event_fn(signal_name, payload, source="qt")
         except Exception as e:  # pragma: no cover - best-effort logging
             logger.exception("Debug event emit failed: %s", e)
+
+
+def _prepare_ready_slots(backend: Any) -> None:
+    """Do the slow work the ``ready`` slots depend on. Runs off the Qt main thread.
+
+    The slots attach the window to ``backend.music.player``, which waits for the
+    lazy music controller to be built. On the main thread that froze the window: 8 s in
+    1.0.5 and 33 s in 1.0.4 on a clean Windows PC with a slow disk. A failure
+    here is not fatal; each slot already copes with a missing part.
+    """
+    materialize = getattr(getattr(backend, "music", None), "materialize", None)
+    if callable(materialize):
+        try:
+            materialize()
+        except Exception as exc:
+            logger.warning("Music controller was not ready before UI wiring: %s", exc)
+    for name in _READY_SLOT_MODULES:
+        try:
+            importlib.import_module(name)
+        except Exception as exc:
+            logger.warning("Could not preload %s before UI wiring: %s", name, exc)
 
 
 @dataclass(slots=True)
@@ -471,6 +506,7 @@ class StartupCoordinator(QObject):
     degraded = Signal(dict)
     failed = Signal(str, dict)
     health_result = Signal(object)
+    ready_prepared = Signal(object)
 
     def __init__(
         self,
@@ -510,6 +546,7 @@ class StartupCoordinator(QObject):
         # changing the newly started retry cycle.
         self._health_generation = 0
         self.health_result.connect(self._handle_health_result)
+        self.ready_prepared.connect(self._handle_ready_prepared)
 
     # ------------------------------------------------------------------
     # Public API
@@ -774,6 +811,27 @@ class StartupCoordinator(QObject):
             )
         self._apply_health_status(status)
 
+    def _announce_ready(self, backend: Any) -> None:
+        """Emit ``ready`` once its slots can run without making the window wait."""
+        if not callable(getattr(getattr(backend, "music", None), "materialize", None)):
+            self.ready.emit(backend)
+            return
+
+        def _worker() -> None:
+            try:
+                _prepare_ready_slots(backend)
+            finally:
+                # Queued to the coordinator's (main) thread, like health_result.
+                self.ready_prepared.emit(backend)
+
+        threading.Thread(target=_worker, name="ViolaReadyPreparation", daemon=True).start()
+
+    def _handle_ready_prepared(self, backend: Any) -> None:
+        if backend is not self._backend:
+            logger.debug("Ignoring ready preparation for a replaced backend")
+            return
+        self.ready.emit(backend)
+
     def _apply_health_status(self, status: HealthStatus) -> None:
         if self._state == StartupState.FAILED:
             return
@@ -818,7 +876,7 @@ class StartupCoordinator(QObject):
                 )
                 if self._backend is not None and not (recovering and self._ready_emitted):
                     self._ready_emitted = True
-                    self.ready.emit(self._backend)
+                    self._announce_ready(self._backend)
             self._schedule_health_probe(self.policy.passive_poll_interval_ms)
             return
 
