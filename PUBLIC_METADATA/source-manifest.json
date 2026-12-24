@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "52d5fb66ee704c24306359615fbf11f4983103e8",
-  "sha256": "81dbbd2fd5fac40d83f27f14305db53512677f4f5658c296ca7b2d42c6bb3237",
+  "revision": "04d2c49c961d70a5d8e2dadd2bad70dbc131f828",
+  "sha256": "77945a346e667e08e221fd3f5d0dd40ac0e6a3ea467a516efbcee29e22ccea76",
   "files": [
     {
       "path": ".env.example",
@@ -2274,6 +2274,11 @@
       "bytes": 11166
     },
     {
+      "path": "logs/structured/viola-20261224.jsonl",
+      "sha256": "a35da9dc81c010ef84b4d4797724ff95ce8cf7821e189429f1813b86bc501430",
+      "bytes": 14158
+    },
+    {
       "path": "mcp_hub/__init__.py",
       "sha256": "fcd9a4ca3f575ec84adea8dfd2ec035c991ad113008637f67687fc8fb2625041",
       "bytes": 380
@@ -3927,6 +3932,11 @@
       "path": "run_viola.py",
       "sha256": "a4db05281e59c39609e0622b3a662cf86991c5f42679951824f963f692d3f160",
       "bytes": 2255
+    },
+    {
+      "path": "scripts/ai_debug_session.log",
+      "sha256": "952cf618241062b9724c189cf9ff3b5a83b3ed5508222057984a3276a5f74621",
+      "bytes": 98
     },
     {
       "path": "scripts/build_youtube_embed.py",
@@ -6527,6 +6537,11 @@
       "path": "tests/public/test_tts_profile_dependencies.py",
       "sha256": "336fdcb851a32fa536bb32ed4b16d9fb5db20ef653a60d4a3cbdd0457dc5843c",
       "bytes": 2598
+    },
+    {
+      "path": "tests/public/test_update_button_real_library.py",
+      "sha256": "892fb62fcebc5f41f7dc87bc53897b883369d3856a08b3b805cdf7cd0bfa5f50",
+      "bytes": 3628
     },
     {
       "path": "tests/public/test_voice_stream_cancellation.py",
@@ -13485,8 +13500,8 @@
     },
     {
       "path": "utils/velopack_updater.py",
-      "sha256": "2603dedae93de609276b879916d9038770f4615abe8d6dbfb439d34bc95a86b2",
-      "bytes": 30394
+      "sha256": "588eaeab0e9b9fa1186a28a6cb21b9d9fb850f7a59d5637de9e6b44918844286",
+      "bytes": 30499
     },
     {
       "path": "utils/wake_word/__init__.py",
