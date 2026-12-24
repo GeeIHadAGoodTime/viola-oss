@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "52d5fb66ee704c24306359615fbf11f4983103e8",
-  "sha256": "81dbbd2fd5fac40d83f27f14305db53512677f4f5658c296ca7b2d42c6bb3237",
+  "revision": "3140e0dc9a7d9cd507e894dda294d44ecec17eb1",
+  "sha256": "5027fb7e76384d4ef51ee9c22ac472514bfc23d0861862232fc1a8ef4397e6ea",
   "files": [
     {
       "path": ".env.example",
@@ -1000,7 +1000,7 @@
     },
     {
       "path": "core/constants.py",
-      "sha256": "6f97efcf7d7aefae5b51bf61cc14e68d63e7d771d84a0b674b69abe4c03e1698",
+      "sha256": "7d3b3d459bcdc7b0b0592805b47b4a1f1506ffbb5e3d171c252fdc3187ec1c08",
       "bytes": 12530
     },
     {
@@ -6527,6 +6527,11 @@
       "path": "tests/public/test_tts_profile_dependencies.py",
       "sha256": "336fdcb851a32fa536bb32ed4b16d9fb5db20ef653a60d4a3cbdd0457dc5843c",
       "bytes": 2598
+    },
+    {
+      "path": "tests/public/test_update_button_real_library.py",
+      "sha256": "892fb62fcebc5f41f7dc87bc53897b883369d3856a08b3b805cdf7cd0bfa5f50",
+      "bytes": 3628
     },
     {
       "path": "tests/public/test_voice_stream_cancellation.py",
@@ -13485,8 +13490,8 @@
     },
     {
       "path": "utils/velopack_updater.py",
-      "sha256": "2603dedae93de609276b879916d9038770f4615abe8d6dbfb439d34bc95a86b2",
-      "bytes": 30394
+      "sha256": "588eaeab0e9b9fa1186a28a6cb21b9d9fb850f7a59d5637de9e6b44918844286",
+      "bytes": 30499
     },
     {
       "path": "utils/wake_word/__init__.py",
