@@ -113,6 +113,8 @@ import {
 import {
   NativeVideoCoveredContext,
   askForNativeVideo,
+  continueInNativeVideo,
+  onNativeVideoAdded,
   onNativeVideoMessage,
   refreshWebView2Problem,
   useNativeVideoPlayer,
@@ -500,7 +502,7 @@ const YouTubeEmbed = ({ videoId, iframeRef, isSpoke = false }) => {
   // created once; later track changes are driven via postMessage (viola_play),
   // not by recreating the iframe.
   const spokeInitialVideoRef = useRef(videoId);
-  const hubPlayer = useNativeVideoPlayer(!isSpoke);
+  const hubPlayer = useNativeVideoPlayer(!isSpoke, videoId);
 
   if (!videoId) return null;
 
@@ -2143,6 +2145,9 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
   // We told the user YouTube stopped this song. Until it plays again, the
   // player's own "unstarted" reports must not turn that back into loading.
   const youtubeStoppedRef = useRef(false);
+  // Where it stopped, and where the native player has to pick it up.
+  const youtubeStoppedAtRef = useRef(0);
+  const continueAtRef = useRef(null);
 
   useEffect(() => { if (!isSpoke) askForNativeVideo(); }, [isSpoke]);
 
@@ -2217,23 +2222,39 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
   // up again within a few seconds or never does, and then nothing else says so:
   // the song stood at "loading" for ever. Say it stopped, and leave it paused so
   // Play (try again) and Next (skip) are the user's to press.
+  // On Windows the native player does not have this problem, so once it is there
+  // (Viola may still have been adding WebView2) the stopped song goes on in it.
+  const continueStoppedSong = useCallback((videoId) => {
+    if (!youtubeStoppedRef.current || iframeRef.current?.isNativeVideo) return false;
+    if (!continueInNativeVideo(videoId)) return false;
+    clearTimeout(youtubeStoppedTimerRef.current);
+    youtubeStoppedTimerRef.current = null;
+    continueAtRef.current = youtubeStoppedAtRef.current;
+    return true;
+  }, []);
+
   const watchForYouTubeStop = useCallback((videoId) => {
     if (youtubeStoppedTimerRef.current) return;
     const positionAtError = iframePositionRef.current;
     youtubeStoppedTimerRef.current = setTimeout(() => {
       youtubeStoppedTimerRef.current = null;
-      const movedOn = iframePositionRef.current !== positionAtError;
-      if (movedOn && [1, 2].includes(iframeStateRef.current)) return;
+      const position = iframePositionRef.current;
+      if (iframeStateRef.current === 1 && position !== positionAtError) return;
+      // Paused by the user after it picked up. A stopped player also says
+      // "paused", but a little before the error, not after it.
+      if (iframeStateRef.current === 2 && position > positionAtError) return;
+      if (!youtubeStoppedRef.current) { youtubeStoppedAtRef.current = positionAtError; }
       youtubeStoppedRef.current = true;
       // Ends the player page's own play retries too.
       sendToIframe('pause');
       if (wsSend) { wsSend({ action: 'youtube_state', payload: { state: 'PAUSED', position: iframePositionRef.current, duration: iframeDurationRef.current, video_id: videoId } }); }
+      if (continueStoppedSong(videoId)) return;
       addToast({
         message: webView2ProblemMessage() || 'YouTube stopped this song. Press Play to try again, or Next to skip it.',
         level: 'error',
       });
     }, YOUTUBE_STOPPED_AFTER_MS);
-  }, [sendToIframe, wsSend, addToast]);
+  }, [sendToIframe, wsSend, addToast, continueStoppedSong]);
 
   const rememberCallMeta = useCallback((payload, callId, markStarted = false) => {
     if (!callId) return;
@@ -2952,6 +2973,11 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
       if (type === 'yt_iframe_ready') {
         // Hub local iframe announce; the spoke's cross-origin embed announces
         // via viola_ready above (a spoke never mounts the local iframe).
+        if (continueAtRef.current !== null && iframeRef.current?.isNativeVideo) {
+          sendToIframe('setVolume', { level: ytHubMutedRef.current ? 0 : lastSyncedVolumeRef.current });
+          sendToIframe('seekTo', { seconds: continueAtRef.current });
+          continueAtRef.current = null;
+        }
         return;
       }
       if (!payload) return;
@@ -3092,11 +3118,17 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
     notStartedReportedRef.current = null;
     iframeStateRef.current = null;
     youtubeStoppedRef.current = false;
+    continueAtRef.current = null;
     return () => {
       clearTimeout(youtubeStoppedTimerRef.current);
       youtubeStoppedTimerRef.current = null;
     };
   }, [playerState?.now_playing?.video_id]);
+
+  useEffect(
+    () => onNativeVideoAdded(() => continueStoppedSong(playerState?.now_playing?.video_id)),
+    [continueStoppedSong, playerState?.now_playing?.video_id],
+  );
 
   // Play pressed on a song YouTube stopped: it gets the same few seconds, so a
   // try that brings nothing ends with the same message, not with loading.

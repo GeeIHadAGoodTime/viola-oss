@@ -69,7 +69,9 @@ class RuntimeProblemTests(unittest.TestCase):
         for state, expected in (("installing", "installing"), ("failed", "missing"), ("idle", "missing")):
             with self.subTest(state=state):
                 self.assertEqual(answer("missing", SimpleNamespace(state=lambda state=state: state)), expected)
-        self.assertEqual(answer("", SimpleNamespace(state=lambda: "installing")), "")
+        # Windows lists the runtime a little before its installer is done.
+        self.assertEqual(answer("", SimpleNamespace(state=lambda: "installing")), "installing")
+        self.assertEqual(answer("", SimpleNamespace(state=lambda: "installed")), "")
         self.assertEqual(answer("missing", None), "missing", "without the installer the user has to do it")
 
 

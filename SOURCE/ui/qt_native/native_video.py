@@ -117,15 +117,15 @@ class NativeVideo(QObject):
             return ""
         from ui.qt_native.webview2_player import runtime_problem
 
-        problem = runtime_problem()
-        if problem:
-            try:
-                from ui.qt_native import webview2_install
-            except ImportError:
-                return problem
-            if webview2_install.state() == "installing":
-                return "installing"
-        return problem
+        try:
+            from ui.qt_native import webview2_install
+        except ImportError:
+            return runtime_problem()
+        # Asked first: Windows already lists the runtime while Microsoft's
+        # installer is still at work, and until that ends we cannot play here.
+        if webview2_install.state() == "installing":
+            return "installing"
+        return runtime_problem()
 
     def open(self, path: str) -> bool:
         """Load the player page. ``path`` must be Viola's own player page."""
