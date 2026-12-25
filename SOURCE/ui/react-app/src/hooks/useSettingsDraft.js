@@ -108,5 +108,13 @@ export function useSettingsDraft(serverSettings, isOpen) {
     publish(session);
   }, [publish]);
 
-  return { draft: view.draft, hasChanges: view.hasChanges, setDraft, beginSave, finishSave, resetDraft };
+  // Changes that neither the server has nor a save on its way carries: closing
+  // now would lose them.
+  const wouldLoseEdits = useCallback(() => {
+    const session = sessionRef.current;
+    if (!session || equal(session.draft, session.server)) return false;
+    return ![...session.pending].some(ticket => equal(ticket.submitted, session.draft));
+  }, []);
+
+  return { draft: view.draft, hasChanges: view.hasChanges, wouldLoseEdits, setDraft, beginSave, finishSave, resetDraft };
 }
