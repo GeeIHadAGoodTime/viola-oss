@@ -3137,8 +3137,12 @@ class ViolaWebViewWindow(QMainWindow):
 
                 msg = wintypes.MSG.from_address(int(message))
                 if msg.message == _WM_NCCALCSIZE:
-                    if not self.isFullScreen():
-                        _handle_nccalcsize(int(msg.hWnd), int(msg.lParam))
+                    # Not gated on isFullScreen(): leaving full screen for a
+                    # maximized window, Windows sends this while Qt still says
+                    # full screen, and the page was laid out with the overhang,
+                    # 14 px past the right edge. A full screen window is never
+                    # zoomed, so _handle_nccalcsize leaves it alone by itself.
+                    _handle_nccalcsize(int(msg.hWnd), int(msg.lParam))
                     return True, 0
             except Exception as exc:  # noqa: BLE001, RUF100 - fall back to Qt's own handling
                 logger.debug("nativeEvent fallback: %s", exc)

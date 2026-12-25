@@ -53,6 +53,9 @@ class MainWindowBehaviourTests(unittest.TestCase):
     def test_typing_right_after_opening_reaches_the_page(self):
         _run("typing")
 
+    def test_leaving_full_screen_puts_the_page_back_inside_the_screen(self):
+        _run("fullscreen")
+
 
 def _use_private_desktop() -> None:
     import ctypes
@@ -145,6 +148,29 @@ def _case_typing(app, module, spin) -> None:
     QTest.keyClick(app.focusWidget(), " ")
     spin(200)
     assert not window.isFullScreen(), "the space bar pressed the full screen button again"
+
+
+def _case_fullscreen(app, module, spin) -> None:
+    screen = app.primaryScreen().availableGeometry()
+    normal = (screen.x() + 40, screen.y() + 40, screen.width() - 200, screen.height() - 150)
+    for maximized in (True, False):
+        module.save_window_state(normal, maximized)
+        window = module.ViolaWebViewWindow(port=59999)
+        window.show()
+        spin(500)
+        before = window.geometry().getRect()
+        for _ in range(2):
+            window.enter_fullscreen()
+            spin(500)
+            assert window.geometry() == app.primaryScreen().geometry(), window.geometry()
+            window.exit_fullscreen()
+            spin(700)
+            after = window.geometry().getRect()
+            assert after == before, f"maximized={maximized}: {before} became {after}"
+            close = window.title_bar.btn_close
+            right = close.mapToGlobal(close.rect().topRight()).x()
+            assert right <= screen.right(), f"Close button ends at {right}, screen at {screen.right()}"
+        window.hide()
 
 
 if __name__ == "__main__":
