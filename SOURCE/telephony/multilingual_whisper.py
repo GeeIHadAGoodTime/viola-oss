@@ -127,7 +127,7 @@ if PIPECAT_AVAILABLE:
 
             if text:
                 await self._handle_transcription(text, True, detected_lang or self._settings.language)
-                logger.debug("Transcription: [%s]", text.strip())
+                logger.debug("Transcription: %d chars", len(text.strip()))
 
                 frame = TranscriptionFrame(
                     text,

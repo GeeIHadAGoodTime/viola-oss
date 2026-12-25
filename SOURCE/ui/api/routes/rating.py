@@ -61,7 +61,7 @@ def register_rating_routes(context: ApiContext, toolbox: RouteToolbox) -> None:
                 rating_system = get_rating_system()
                 rating_system.thumbs_up(video_id=video_id, title=title, artist=artist)
 
-                log.info("thumbs up: %s - %s (%s)", title, artist, video_id)
+                log.info("thumbs up: %s", video_id)
                 return {"ok": True, "video_id": video_id, "rating": "thumbs_up"}
             except Exception as exc:
                 log.debug("Operation failed: %s", exc)
@@ -84,7 +84,7 @@ def register_rating_routes(context: ApiContext, toolbox: RouteToolbox) -> None:
                 rating_system = get_rating_system()
                 rating_system.thumbs_down(video_id=video_id, title=title, artist=artist)
 
-                log.info("thumbs down: %s - %s (%s)", title, artist, video_id)
+                log.info("thumbs down: %s", video_id)
                 return {"ok": True, "video_id": video_id, "rating": "thumbs_down"}
             except Exception as exc:
                 log.debug("Operation failed: %s", exc)
@@ -168,13 +168,13 @@ def register_rating_routes(context: ApiContext, toolbox: RouteToolbox) -> None:
                 rating_system = get_rating_system()
                 if rating_value == "liked":
                     rating_system.thumbs_up(video_id=video_id, title=title, artist=artist)
-                    log.info("👍 Song rated (liked): %s - %s (%s)", title, artist, video_id)
+                    log.info("👍 Song rated (liked): %s", video_id)
                 elif rating_value == "disliked":
                     rating_system.thumbs_down(video_id=video_id, title=title, artist=artist)
-                    log.info("👎 Song rated (disliked): %s - %s (%s)", title, artist, video_id)
+                    log.info("👎 Song rated (disliked): %s", video_id)
                 else:
                     rating_system.remove_rating(video_id)
-                    log.info("🔄 Rating removed: %s - %s (%s)", title, artist, video_id)
+                    log.info("🔄 Rating removed: %s", video_id)
 
                 try:
                     spotify_sync = await _sync_spotify_liked_songs(current_track, rating_value)

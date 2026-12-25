@@ -101,7 +101,7 @@ class HoldModeHandler:
         if len(words) < self._min_speech_words:
             return  # Garbage from hold music
 
-        logger.info("Hold mode: human detected — '%s'", text[:80])
+        logger.info("Hold mode: human detected (%d words)", len(words))
         await self._exit_hold(source="recipient_returned", transcription=text)
 
     async def _exit_hold(self, *, source: str, transcription: str = ""):

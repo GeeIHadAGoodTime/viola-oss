@@ -72,6 +72,15 @@ PROCTAP_BLOCK_ALIGN = PROCTAP_CHANNELS * (PROCTAP_BPS // 8)
 # 882 frames at 44100 Hz = ~20ms = one output chunk after resampling to 960@48k
 FRAMES_PER_SEND = 882
 
+# How long a worker that is still alive may take to dial back. It connects before
+# its heavy imports, normally in under 2s, but a very slow PC needed more than 30s
+# to load the program. Killing it then only made the next one start over: the
+# third try worked because Windows had the files in memory by then.
+_WORKER_CONNECT_TIMEOUT_SEC = 120.0
+_WORKER_CONNECT_POLL_SEC = 0.5
+# From the connection to the ready signal, on a PC that connects quickly.
+_WORKER_READY_TIMEOUT_SEC = 15.0
+
 _SENTRY_INIT_STARTED = False
 
 
@@ -318,15 +327,27 @@ def _open_reparent_target(kernel32: ctypes.WinDLL) -> tuple[int, int, str]:
 def _accept_worker_connection(
     listener: multiprocessing.connection.Listener,
     timeout_sec: float,
+    *,
+    worker: _Win32ProcTapWorker | None = None,
+    stop_event: threading.Event | None = None,
 ) -> multiprocessing.connection.Connection:
+    """Wait for the worker to dial back: only as long as it lives and nobody stops us."""
     raw_listener = getattr(listener, "_listener", None)
     listener_socket = getattr(raw_listener, "_socket", None)
-    if listener_socket is not None:
-        listener_socket.settimeout(timeout_sec)
-    try:
-        return listener.accept()
-    except TimeoutError as exc:
-        raise TimeoutError("timed out waiting for ProcTap worker to connect") from exc
+    deadline = time.monotonic() + timeout_sec
+    while True:
+        remaining = deadline - time.monotonic()
+        if listener_socket is not None:
+            listener_socket.settimeout(max(0.01, min(_WORKER_CONNECT_POLL_SEC, remaining)))
+        try:
+            return listener.accept()
+        except TimeoutError as exc:
+            if stop_event is not None and stop_event.is_set():
+                raise TimeoutError("stopped while the ProcTap worker was starting") from exc
+            if worker is not None and not worker.is_alive():
+                raise RuntimeError("the ProcTap worker exited before it connected") from exc
+            if time.monotonic() >= deadline:
+                raise TimeoutError("timed out waiting for ProcTap worker to connect") from exc
 
 
 def _create_reparented_worker_process(
@@ -441,6 +462,7 @@ def _create_reparented_worker_process(
 def _start_worker_process(
     pid: int,
     use_system_loopback: bool,
+    stop_event: threading.Event | None = None,
 ) -> tuple[
     _Win32ProcTapWorker | multiprocessing.Process,
     multiprocessing.connection.Connection,
@@ -472,11 +494,12 @@ def _start_worker_process(
             assign_to_lifetime_job(worker.pid)
         except (ImportError, OSError, RuntimeError, ValueError) as exc:
             logger.debug("ProcTap: lifetime job assignment unavailable for worker pid=%d: %s", worker.pid, exc)
-        # 30s margin: the worker dials back before its heavy imports, so it
-        # normally connects in <2s — but a cold venv on a loaded machine has
-        # been measured at 13.8s end-to-end (2026-07-01). 10s made every
-        # launch time out and the hub broadcast silence to all spokes.
-        conn = _accept_worker_connection(listener, timeout_sec=30.0)
+        conn = _accept_worker_connection(
+            listener,
+            timeout_sec=_WORKER_CONNECT_TIMEOUT_SEC,
+            worker=worker,
+            stop_event=stop_event,
+        )
         return worker, conn
     except (EOFError, OSError, RuntimeError, TimeoutError, ValueError):
         if worker is not None:
@@ -754,12 +777,14 @@ class SubprocessProcTap:
         try:
             if sys.platform != "win32":
                 _configure_windows_no_console_spawn()
-            self._process, parent_conn = _start_worker_process(pid, use_system_loopback)
+            launch_started = time.monotonic()
+            self._process, parent_conn = _start_worker_process(pid, use_system_loopback, self._stop_event)
             self._parent_conn = parent_conn
         except TimeoutError as exc:
             # Started but never dialled back: a readiness problem, not a refusal.
             self.last_start_failure = "ready"
-            logger.error("ProcTap subprocess launch failed: %s", exc)
+            log_fn = logger.info if self._stop_event.is_set() else logger.error
+            log_fn("ProcTap subprocess launch failed: %s", exc)
             return False
         except (EOFError, OSError, RuntimeError, ValueError) as exc:
             self.last_start_failure = "launch"
@@ -770,7 +795,8 @@ class SubprocessProcTap:
         # Wait for the ready signals: MSG_FMT (format) then MSG_LOG (ready)
         try:
             # Read up to 2 messages within the timeout
-            deadline = 15.0
+            # (a PC that was slow to start the worker is as slow to load the rest).
+            deadline = max(_WORKER_READY_TIMEOUT_SEC, time.monotonic() - launch_started)
             got_ready = False
             while not got_ready:
                 if not parent_conn.poll(timeout=deadline):

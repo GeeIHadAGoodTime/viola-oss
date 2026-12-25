@@ -124,9 +124,9 @@ def queue_item_from_resolution(
                 )
         elif logger:
             logger.error(
-                "YTM_QUEUE_ITEM video_id_missing_in_metadata provider=%s url=%s id=%s",
+                "YTM_QUEUE_ITEM video_id_missing_in_metadata provider=%s has_url=%s id=%s",
                 provider_id,
-                resolved.url[:80] if resolved.url else "none",
+                bool(resolved.url),
                 item_id,
             )
 
@@ -154,10 +154,8 @@ def queue_item_from_resolution(
         # Log with distinctive marker for YouTube Music pipeline tracing
         if resolved.provider == "youtube_music":
             logger.info(
-                "YTM_QUEUE_ITEM provider=youtube_music video_id=%s url=%s title=%s id=%s",
+                "YTM_QUEUE_ITEM provider=youtube_music video_id=%s id=%s",
                 resolved.video_id or "none",
-                resolved.url[:80] if resolved.url else "none",
-                resolved.title[:50] if resolved.title else "none",
                 queue_item.id,
             )
         else:
