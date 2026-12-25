@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "acec83d8dcb50272b8fbb5da8a7191bbdd03d4ad",
-  "sha256": "684e2358f2919aca8cf553d806f4ac43907d76f22de2f1b35730fca2bc83ec18",
+  "revision": "339c1affb3e3fbfe25cf9740343e988f39c93e33",
+  "sha256": "85338b01a926338d2fba2c7f289118245ecacac4c5f31c6f44debfd139dcffa6",
   "files": [
     {
       "path": ".env.example",
@@ -6580,8 +6580,8 @@
     },
     {
       "path": "tests/public/test_webview2_runtime_problem.py",
-      "sha256": "518251a56729edf6dffd24da1517afea93bc3e8e475127827576b34214d5976d",
-      "bytes": 3735
+      "sha256": "dddbb4271e83343534e21c621c0b59be2b2e581081e3d162e7e70f252db994aa",
+      "bytes": 3905
     },
     {
       "path": "tests/public/test_windows_gpu_compositing.py",
@@ -10030,8 +10030,8 @@
     },
     {
       "path": "ui/qt_native/native_video.py",
-      "sha256": "7c680548f6ddf5e393d7756dddedc895be665ceac3b9817672081468f86dd626",
-      "bytes": 10354
+      "sha256": "2165ba4eadc57ba8d25b4607fd131f52dd6e3ac3f876522631b5befde53bc680",
+      "bytes": 10448
     },
     {
       "path": "ui/qt_native/playback_client.py",
@@ -10270,8 +10270,8 @@
     },
     {
       "path": "ui/react-app/src/SmartDisplay.jsx",
-      "sha256": "bf2462db6480d428c123a720f71b39bbc6e38cdcab94a821b599a3278b052be8",
-      "bytes": 209864
+      "sha256": "b27a67b061361516186859e23beaa9bc84ea459539670e639078a6762bf2309a",
+      "bytes": 211490
     },
     {
       "path": "ui/react-app/src/SmartDisplay.longAnswer.test.jsx",
@@ -10280,8 +10280,8 @@
     },
     {
       "path": "ui/react-app/src/SmartDisplay.nativeVideo.test.jsx",
-      "sha256": "dbcce12c14c15b40ac1f25f6e5bb1b25d3f1add0859ed69b9f547e52ba7acc2a",
-      "bytes": 19843
+      "sha256": "50aa4a30f991a70b02e0441cd6eb949ca65d1e1972e8406e7946fd553b006529",
+      "bytes": 23814
     },
     {
       "path": "ui/react-app/src/SmartDisplay.overlayLifecycle.test.jsx",
@@ -12880,8 +12880,8 @@
     },
     {
       "path": "ui/react-app/src/utils/nativeVideo.js",
-      "sha256": "89069a2653da402936ff28e5afbce9831be5776a487e9d68dbeb0d24160ec5f5",
-      "bytes": 8376
+      "sha256": "dc6f32f5a7a337084500838c3a1c0fa4edb5bc59a19644dfe14cdc06ac913ba4",
+      "bytes": 9373
     },
     {
       "path": "ui/react-app/src/utils/notifications.js",
