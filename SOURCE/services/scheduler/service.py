@@ -975,9 +975,8 @@ class SchedulerService:
             # --- Circuit breaker: global LLM health check ---
             if not llm_healthy and not self._is_instant_command(schedule.action):
                 logger.warning(
-                    "Schedule id=%d skipped (LLM unhealthy, action=%r requires LLM)",
+                    "Schedule id=%d skipped (LLM unhealthy, and this action requires LLM)",
                     schedule.id,
-                    schedule.action,
                 )
                 continue
 
@@ -1236,10 +1235,9 @@ class SchedulerService:
         """
         start = time.monotonic()
         logger.info(
-            "Executing schedule id=%d label=%r action=%r",
+            "Executing schedule id=%d kind=%s",
             schedule.id,
-            schedule.label,
-            schedule.action,
+            (decode_tool_action(schedule.action) or {}).get("tool") or "command",
         )
 
         # Pre-compute next_run_at for recurring schedules
@@ -1472,11 +1470,7 @@ class SchedulerService:
                         recovery_hint="Check the schedule configuration and sub-agent availability.",
                     ),
                 )
-            logger.info(
-                "Sub-agent completed for schedule %d: %s",
-                schedule.id,
-                result.get("message", "ok"),
-            )
+            logger.info("Sub-agent completed for schedule %d", schedule.id)
         except (ServiceError, _UserStop):
             raise
         except Exception as exc:
@@ -1605,7 +1599,7 @@ class SchedulerService:
                 try:
                     # Said with the card's wording ("Reminder: Stretch"), not the bare word.
                     words = reminder_wording(message)
-                    logger.info("Scheduled reminder schedule=%s: saying %r", schedule.id, words)
+                    logger.info("Scheduled reminder schedule=%s: saying it", schedule.id)
                     spoken = await _say_when_voice_free(speak, words, schedule_id=schedule.id, deadline=deadline)
                 except (RuntimeError, OSError, TypeError, ValueError) as exc:
                     logger.warning("Scheduled reminder TTS failed for schedule=%s: %s", schedule.id, exc)

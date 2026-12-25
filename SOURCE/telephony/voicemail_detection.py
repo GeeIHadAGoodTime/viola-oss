@@ -187,7 +187,7 @@ class VoicemailDetectionHandler(FrameProcessor if PIPECAT_AVAILABLE else object)
                 "Call %s: voicemail carrier event via %s (%s)",
                 self._record.call_id,
                 source,
-                evidence[:80],
+                evidence,
             )
         self._record.voicemail_detected = True
 
@@ -250,7 +250,7 @@ class VoicemailDetectionHandler(FrameProcessor if PIPECAT_AVAILABLE else object)
             "Call %s: raw AMD context published via %s (%s)",
             self._record.call_id,
             source,
-            result[:80],
+            result,
         )
 
     async def cleanup(self) -> None:
@@ -514,7 +514,7 @@ class PipecatVoicemailDetectionHandler:
                 "Call %s: voicemail detected via %s (%s)",
                 self._record.call_id,
                 source,
-                evidence[:80],
+                evidence,
             )
         self._record.voicemail_detected = True
         self._record.voicemail_prompt_ready = True

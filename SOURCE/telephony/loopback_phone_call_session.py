@@ -1938,7 +1938,7 @@ class LoopbackPhoneCallSession:
                 "delivery": delivery,
             }
             self._payment_gate_fired = True
-            logger.info("Loopback PAYMENT_GATE triggered: token=%s url=%s", token[:8], url[:120])
+            logger.info("Loopback PAYMENT_GATE triggered: token=%s", token[:8])
         except Exception:
             logger.exception("Loopback PAYMENT_GATE setup failed")
 

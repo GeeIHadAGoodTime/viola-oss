@@ -87,12 +87,12 @@ class PostCallActionRunner:
         # 3. Delivery/wait reminder if estimated_wait
         if extraction.estimated_wait:
             actions_taken.append("reminder_noted")
-            logger.info("Post-call: delivery reminder noted: %s", extraction.estimated_wait)
+            logger.info("Post-call: delivery reminder noted")
 
         # 4. Callback reminder if needed
         if extraction.needs_callback:
             actions_taken.append("callback_reminder_noted")
-            logger.info("Post-call: callback needed: %s", extraction.callback_reason)
+            logger.info("Post-call: callback needed")
 
         return actions_taken
 
@@ -119,11 +119,7 @@ class PostCallActionRunner:
             return "calendar_event_failed"
 
         if result.ok:
-            logger.info(
-                "Post-call: calendar event created for %s at %s",
-                extraction.appointment_date,
-                extraction.appointment_time,
-            )
+            logger.info("Post-call: calendar event created")
             return "calendar_event_created"
 
         if self._calendar_unavailable(result):
