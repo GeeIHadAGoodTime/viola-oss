@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "7bcbd2e6e3fd6e946b5ce703b3b1632768df33cd",
-  "sha256": "1cdc10db4e3d0311fde681a06ef658001e08c45cf134fa0f173950e085ba93ae",
+  "revision": "ec1e7dfda8b5484463426cb54eaa57ebf0306217",
+  "sha256": "919bb754f5d1fac5f78c5b76cb8493b6af4836b0543933016d0d1a4248844711",
   "files": [
     {
       "path": ".env.example",
@@ -180,8 +180,8 @@
     },
     {
       "path": "audio_core/capture/_proctap_subprocess.py",
-      "sha256": "e1cee1424607cad97ef0602a8839fcec4244f2757b94819c39ba64021d35f6b2",
-      "bytes": 36923
+      "sha256": "dd169e586aa3321c573fc2ecb9a859a26ccac8b6ded4ba1f0a41862f22515288",
+      "bytes": 38284
     },
     {
       "path": "audio_core/capture/_proctap_worker_entry.py",
@@ -755,8 +755,8 @@
     },
     {
       "path": "backend/weather_fetch.py",
-      "sha256": "e1417da620c3f27588d7da4fa698c2c92afc8ad8597be22217520bf73801f32c",
-      "bytes": 75304
+      "sha256": "c097b2a6e9c4a3161caf8bdde9742d83be8a771b8717070bd679797ef9c4e59b",
+      "bytes": 77569
     },
     {
       "path": "backend/webhooks/__init__.py",
@@ -1000,7 +1000,7 @@
     },
     {
       "path": "core/constants.py",
-      "sha256": "7d3b3d459bcdc7b0b0592805b47b4a1f1506ffbb5e3d171c252fdc3187ec1c08",
+      "sha256": "dfa9787dd10979e9f413cba906d019382792912e2bb3544fe22413e5cb2360a6",
       "bytes": 12530
     },
     {
@@ -1375,8 +1375,8 @@
     },
     {
       "path": "diagnostics/diagnostic_spool.py",
-      "sha256": "fcad41114053533f244d99349b9ab3aea09a3656023ddc190ae271c858d67320",
-      "bytes": 16071
+      "sha256": "a8e2b26bde7142e3ae4c241ff2d27a56511c3fb4ea0b37a005d459fe7dd749a3",
+      "bytes": 16052
     },
     {
       "path": "diagnostics/error_classification.py",
@@ -1595,8 +1595,8 @@
     },
     {
       "path": "intent/active_task.py",
-      "sha256": "2f95e303a8d6a52e181a81255951515ca71275df5d381b4c3e70bc782bb8ae32",
-      "bytes": 19947
+      "sha256": "9aa12d05bf46cd004b4cfad5e0d610de5f0413382ee107e45b49e768cb9d3f9b",
+      "bytes": 24703
     },
     {
       "path": "intent/agent_audit_log.py",
@@ -1605,13 +1605,13 @@
     },
     {
       "path": "intent/agent_executor.py",
-      "sha256": "c4100c6681c7d22404b6c62b09c66b12eb8f0454349519667b8e7d6a95c040a9",
-      "bytes": 651033
+      "sha256": "738298d5c0940cd4e2346d6e0655fbac9fdcfac774e4b04944766f31777f0ae9",
+      "bytes": 653616
     },
     {
       "path": "intent/agent_loop.py",
-      "sha256": "90b2dcc40ba291da6522aff3760c3d21cd93cba970a39db3f40dc8a88c9f8c43",
-      "bytes": 276650
+      "sha256": "4cd57b14f2aa5566e906695ed69d31dcf2e7d33b91c96a69147564ae5fea0e60",
+      "bytes": 285899
     },
     {
       "path": "intent/agent_message_manager.py",
@@ -1645,8 +1645,8 @@
     },
     {
       "path": "intent/approval.py",
-      "sha256": "5ab09a225fa7c07a8592520a95a832947366206a3bec968d93a9ea30ca9fa1a8",
-      "bytes": 74734
+      "sha256": "359d36d8eb945e25fa8a150b4ea7ce1af8230122d77d38a54af5ccd557bdcef9",
+      "bytes": 76491
     },
     {
       "path": "intent/capability_resolver.py",
@@ -1705,8 +1705,8 @@
     },
     {
       "path": "intent/context_builder.py",
-      "sha256": "a3ffb1751cc5511f339ef102286389239803ad5eb2deac4f3498c30c1a1e0688",
-      "bytes": 128102
+      "sha256": "844121e5cde0a18d9e6eb974e6bd23dec72402f556a938f7eb371c17c44a6fc9",
+      "bytes": 128274
     },
     {
       "path": "intent/context_compaction.py",
@@ -1785,8 +1785,8 @@
     },
     {
       "path": "intent/hooks/settings_runner.py",
-      "sha256": "33c1cd45736b7005943f051b6468df1a7e89d6c0008f4e5cfc569407a5e3c054",
-      "bytes": 34043
+      "sha256": "66678a55d974112e16a4d01ac1bfbf290ed884765395cfdbf86bb19fe42c44ec",
+      "bytes": 34007
     },
     {
       "path": "intent/hooks/spin_detector.py",
@@ -1865,8 +1865,8 @@
     },
     {
       "path": "intent/instant_commands/weather.py",
-      "sha256": "159951070140241b351415f4b2882398f95b769b4f326dafaf69f43d2945f7b9",
-      "bytes": 3819
+      "sha256": "4c7b1450d82e8e08e7c4cf1e95aa5fa84ee2549f59228092f3bdcf3392e7ad34",
+      "bytes": 4186
     },
     {
       "path": "intent/instant_commands_patterns.py",
@@ -2235,8 +2235,8 @@
     },
     {
       "path": "intent/tools/weather_tool.py",
-      "sha256": "eeadfbb534cf41639215498856303ee606edd58a25e9d0775ea1116b443a5221",
-      "bytes": 16501
+      "sha256": "c6fe529fc8b6c6939b3496531bf6a14da4a9bb4ed17ce149417e51eba77e1b6c",
+      "bytes": 17759
     },
     {
       "path": "intent/tools/web_read.py",
@@ -3165,8 +3165,8 @@
     },
     {
       "path": "music/rating_system.py",
-      "sha256": "23e662615b3303d71e10719832bcb98bd0906f8903c94209d4a4dde1372f5818",
-      "bytes": 39246
+      "sha256": "9c716920d33223642000b71070aebcc5ac63e1d4b810414d67d9387b037524ae",
+      "bytes": 46898
     },
     {
       "path": "music/recents_service.py",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "music/resolution/helpers.py",
-      "sha256": "96cd9d1361242368ecf3efbd1b6730df5cc36dac13a011cd19d419212f40aa80",
-      "bytes": 6357
+      "sha256": "fe98e111887c2ec63f1afb6165ba2cb93c60ec3b615c3068d53cc349c297096c",
+      "bytes": 6188
     },
     {
       "path": "music/resolution/orchestrator.py",
@@ -3560,8 +3560,8 @@
     },
     {
       "path": "plugins/config_manager.py",
-      "sha256": "c317cbee2858b31841e83fcd4b137f8ec07484a94a0c4e1f7dda8d87fa077374",
-      "bytes": 11548
+      "sha256": "b5a7a5cb4e18dedda4767f469c23756c2b3dd333ac182806fa5767f9c40a536c",
+      "bytes": 11945
     },
     {
       "path": "plugins/errors.py",
@@ -3580,8 +3580,8 @@
     },
     {
       "path": "plugins/manager.py",
-      "sha256": "dc73edbd3d717080902e6ae1ba2a0c9ee205bde793f9c245eceb7483e52c4070",
-      "bytes": 40366
+      "sha256": "f2d61e5da979d0db907c0e7d71bdad64b84e05e01ac4b63f9b7553d43f8e7fc7",
+      "bytes": 40441
     },
     {
       "path": "plugins/manifest.py",
@@ -4605,8 +4605,8 @@
     },
     {
       "path": "services/llm/answer_stream.py",
-      "sha256": "e99f62b27942039c78e9a44a0d03aace34e1186fd646af2399de52edb15875a5",
-      "bytes": 29797
+      "sha256": "3cdcdec9cece16e6b17503461189b63278cd8e75a65f89eba5550859520fa142",
+      "bytes": 30695
     },
     {
       "path": "services/llm/anthropic_cache.py",
@@ -4680,8 +4680,8 @@
     },
     {
       "path": "services/llm/operator_diagnostics.py",
-      "sha256": "ab67c43bc56ad31a809d7dca6a9fcec5c580da8210a530aa0b576f5649ee0e30",
-      "bytes": 15373
+      "sha256": "dfcb51553ac8f75f0bdeedccf41c8f83d420ceae4901fa0b95e34bfa1e1817d1",
+      "bytes": 15519
     },
     {
       "path": "services/llm/pricing.py",
@@ -4705,8 +4705,8 @@
     },
     {
       "path": "services/llm/prompts/output_styles.py",
-      "sha256": "f8c6998842973f0b41f5022ac1334e17fc582a6b3fb804febf5228fd0641072c",
-      "bytes": 23094
+      "sha256": "0158edc406dd7d7c83fa6bc3f184d429656f465f1aad09de5c352a49d57f80b2",
+      "bytes": 23058
     },
     {
       "path": "services/llm/prompts/sections/__init__.py",
@@ -5235,8 +5235,8 @@
     },
     {
       "path": "services/scheduler/service.py",
-      "sha256": "e8815ec4c897ccd1d7fa3e6bec5b7538d7e4590427cfa81397bc1a4ea93ff676",
-      "bytes": 74839
+      "sha256": "a01996bb3caf8f5d1a43fdfc892fbb89101b07c09d7531d0f0a0a0eab4ab136d",
+      "bytes": 76010
     },
     {
       "path": "services/scheduler/store.py",
@@ -5805,8 +5805,8 @@
     },
     {
       "path": "telephony/call_manager.py",
-      "sha256": "748b1d18d2b35c34e33c3d4a017fba4d7ff7bab589d5d13a374e1a2927a78f32",
-      "bytes": 406593
+      "sha256": "d419a39f53f4a620977a91f5215b0ffffc8aa68811e0f9acebba65d83e7a6558",
+      "bytes": 408404
     },
     {
       "path": "telephony/call_queue.py",
@@ -5820,8 +5820,8 @@
     },
     {
       "path": "telephony/call_tools.py",
-      "sha256": "6c23ca2d12c761c6e35c2bc07da77952f050700ddb0f3d2e19c7d05e984cc8ad",
-      "bytes": 74771
+      "sha256": "90aa9515413b47081878612e11133ec4dc5aa282ebbf8f185249fc9cc524d4ac",
+      "bytes": 74596
     },
     {
       "path": "telephony/caller_validation.py",
@@ -5875,18 +5875,18 @@
     },
     {
       "path": "telephony/espeak_tts_service.py",
-      "sha256": "5903b47de1b5362a9c82f3f4731dafb5f6b1c7ba63cd4bac6c86c0741892bfd3",
-      "bytes": 4269
+      "sha256": "0c762e137480e4a1e3956a13ffb4e8ac9873b198b6f4d2c509c390f98433c7b9",
+      "bytes": 4280
     },
     {
       "path": "telephony/file_watcher_receptionist.py",
-      "sha256": "319f7e672d27f2200c64f5085c513667fdb804448de7259905fd196f935e6f5f",
-      "bytes": 8243
+      "sha256": "eda7d5c89842302a842ce7ddd49735ec82a03405323b8ff1759df7d0326add5c",
+      "bytes": 8252
     },
     {
       "path": "telephony/hold_handler.py",
-      "sha256": "9859e6dbe02a08b0484ed0d1d1b7d8b7feb026e562f6b83b08b941708c16d2e2",
-      "bytes": 6366
+      "sha256": "e1669adcbb7ff0f0c15b2aef5d850f0fcd806b258852b7061fa755637ca9326d",
+      "bytes": 6369
     },
     {
       "path": "telephony/language_handler.py",
@@ -5905,8 +5905,8 @@
     },
     {
       "path": "telephony/loopback_phone_call_session.py",
-      "sha256": "e5c8490c4379693b39b5e957d51b664590cd71133f31ae16b5a3cd57f1546578",
-      "bytes": 124767
+      "sha256": "1e4a45da6f62045c1aa92eb968da9919f4c660e0f3f6e94fad762e598d794a3f",
+      "bytes": 124749
     },
     {
       "path": "telephony/loopback_transport.py",
@@ -5915,8 +5915,8 @@
     },
     {
       "path": "telephony/multilingual_whisper.py",
-      "sha256": "c6bef39eafb440be2c8620980ffc9ec9031c95b99aef851ec1bba4ebcc8b9dc7",
-      "bytes": 5072
+      "sha256": "d17d2989ac05317463746a3605046ea48c5968e2f42caaf54415adf33224cd0c",
+      "bytes": 5081
     },
     {
       "path": "telephony/number_pool.py",
@@ -6010,18 +6010,18 @@
     },
     {
       "path": "telephony/piper_tts.py",
-      "sha256": "6ae10cd515cd05bd2161f5c208b3198289cb7c10cf53600fb1aa3a396870908d",
-      "bytes": 7444
+      "sha256": "fa2a92be8d3aa49b01a6d704e7d6ff917387cc2d2fd8110346e65afef13728d8",
+      "bytes": 7455
     },
     {
       "path": "telephony/post_call_actions.py",
-      "sha256": "7e474a23ba2c0fb42e997d7991d306bdeba6c63d8ce53a0e98d441c1bd406926",
-      "bytes": 14033
+      "sha256": "41bcfd1701657360b98eb68867476e6fc71392b8a05421a672b770ca8941b35b",
+      "bytes": 13836
     },
     {
       "path": "telephony/precall_planner.py",
-      "sha256": "bb900cb040cb39defe1985600fb310b1867dce4e135614eb6e28a10e8721dee8",
-      "bytes": 13416
+      "sha256": "0741dcb0b70a6a4be5bd43d99352a48f77597796e319927828570b5fb30005d7",
+      "bytes": 13369
     },
     {
       "path": "telephony/recording_storage.py",
@@ -6035,8 +6035,8 @@
     },
     {
       "path": "telephony/routes.py",
-      "sha256": "ca1a35d398ee72e70975c12be46d5d87934591ad2b480d56e6f6d9159cb9513d",
-      "bytes": 62451
+      "sha256": "c10b7fd16bb68d2d9c66486fd73e9291b1a9515e7cff47bbed22c05a7389df91",
+      "bytes": 63749
     },
     {
       "path": "telephony/spoken_transcript_pacer.py",
@@ -6080,8 +6080,8 @@
     },
     {
       "path": "telephony/traced_openai_responses_llm_service.py",
-      "sha256": "12070b3e7bc7ffcb5d7301233c6b0cab0a8b3fa7a60f98e9e4d81f319ec9ac6e",
-      "bytes": 49295
+      "sha256": "d40320f9245b7f47a0f886fa57307aa9f45352fd32cbf9b6222407f776889812",
+      "bytes": 49307
     },
     {
       "path": "telephony/transcription_observer.py",
@@ -6120,8 +6120,8 @@
     },
     {
       "path": "telephony/voicemail_detection.py",
-      "sha256": "c4ba26296a7b07531deedeffb746c78b2c9244e25f8e87cd3e0fa1bedc7b81be",
-      "bytes": 46551
+      "sha256": "8eecd2e1ba41b1c287a7c560996965e8909e5257fe032bb254256e6f3854a36d",
+      "bytes": 46536
     },
     {
       "path": "tests/customer_speech/test_real_cjk_pronunciation.py",
@@ -6289,6 +6289,11 @@
       "bytes": 4511
     },
     {
+      "path": "tests/public/test_failed_requests_say_why.py",
+      "sha256": "e5754199e52bf14fba32c9ba4262da6835f79ef72c65d216da83ad95a4d671c4",
+      "bytes": 2952
+    },
+    {
       "path": "tests/public/test_faulthandler_first_chance_race.py",
       "sha256": "498d54d0eaa56aae508c77929762e8a90f792976e155e74efaf165923d9f39df",
       "bytes": 4847
@@ -6337,6 +6342,11 @@
       "path": "tests/public/test_loopback_media_stop.py",
       "sha256": "bb2258416579abd015192c3c0951841756b93571566464105b4cee1f488a81e1",
       "bytes": 17882
+    },
+    {
+      "path": "tests/public/test_main_window_behaviour.py",
+      "sha256": "dde55d809f4f3891aca3ba03f60baff01fb19225919c3b1219d6b8a0e8ddd072",
+      "bytes": 10991
     },
     {
       "path": "tests/public/test_month_gift_entitlement.py",
@@ -6449,6 +6459,11 @@
       "bytes": 2745
     },
     {
+      "path": "tests/public/test_requests_with_a_waiting_confirmation.py",
+      "sha256": "71a27cc63fa3d91c30e5021bca1ccbe58a560b33504ff02f3e94a8a400a47d1c",
+      "bytes": 14333
+    },
+    {
       "path": "tests/public/test_resume_response_contract.py",
       "sha256": "f1b8d3321051ffa2940d3c07cd0385f367fef853c1cd1ad64fda28aacfbfe3ae",
       "bytes": 11393
@@ -6487,6 +6502,11 @@
       "path": "tests/public/test_settings_portable_export_contract.py",
       "sha256": "09a10f3a759c24a345142d7ddcc5318b8195d65b3ed5fef5490049fcbab466fe",
       "bytes": 8195
+    },
+    {
+      "path": "tests/public/test_slow_model_call_is_visible.py",
+      "sha256": "386055b24293df2c1b1e368ec929a7c82143c897c202a555041b912401abe7ed",
+      "bytes": 1533
     },
     {
       "path": "tests/public/test_source_contract.py",
@@ -6549,14 +6569,29 @@
       "bytes": 48004
     },
     {
+      "path": "tests/public/test_weather_names_the_place_used.py",
+      "sha256": "f52cefa82f25d030220193e840afb1a386a18ce8d41abfffd55e3f7ab3f5df24",
+      "bytes": 4996
+    },
+    {
+      "path": "tests/public/test_webview2_install.py",
+      "sha256": "65fc6ac71acf266f97cf62363139d484fd392d5637c6b28d0095aba367456a15",
+      "bytes": 4408
+    },
+    {
+      "path": "tests/public/test_webview2_runtime_problem.py",
+      "sha256": "518251a56729edf6dffd24da1517afea93bc3e8e475127827576b34214d5976d",
+      "bytes": 3735
+    },
+    {
       "path": "tests/public/test_windows_gpu_compositing.py",
       "sha256": "627859251b41aff483494970a59d1896b11724bc90752a7f311485a4a8334870",
       "bytes": 1322
     },
     {
       "path": "tests/public/test_windows_native_startup_order.py",
-      "sha256": "9f35955cf85d27dc74cf985bb5b6073459050f5712affb93f8e1d4e41cf76345",
-      "bytes": 25801
+      "sha256": "795af33527e60213be0c6edf18c9256e33a37cec31dae3e4d4673a5d0c4475b6",
+      "bytes": 25898
     },
     {
       "path": "tests/public/test_windows_toast_delivery_contract.py",
@@ -9720,8 +9755,8 @@
     },
     {
       "path": "ui/api/routes/rating.py",
-      "sha256": "4a64f3cc459fa740eec68908cdd593c191adc434ada7e9cf5c80a6c7966df1a5",
-      "bytes": 13694
+      "sha256": "d5eba02816331809ed610a13430bb97f59351fede70e9229fce49615712f2a53",
+      "bytes": 13569
     },
     {
       "path": "ui/api/routes/regression_stubs.py",
@@ -9785,8 +9820,8 @@
     },
     {
       "path": "ui/api/routes/track_rating.py",
-      "sha256": "a2093ee038e180c1b576a62a0e6f425d41ff4a5d5c4692b87520275bde0f0ccb",
-      "bytes": 3886
+      "sha256": "25a77407a37600d3fd5ef8fb7ebad04a021c9fba39d27745a7b71605d37b5a9b",
+      "bytes": 3771
     },
     {
       "path": "ui/api/routes/transcription.py",
@@ -9810,8 +9845,8 @@
     },
     {
       "path": "ui/api/routes/voice_session.py",
-      "sha256": "6b0dfc0810c803a86ebfa579dbc98f97b6075f17f8f979c1bccad52a187765ce",
-      "bytes": 23878
+      "sha256": "a62f23bc56c8f08195df0386094a1271dbc6b6ffb50746f2656de8f3885efe8a",
+      "bytes": 24045
     },
     {
       "path": "ui/api/routes/voice_stream.py",
@@ -9995,8 +10030,8 @@
     },
     {
       "path": "ui/qt_native/native_video.py",
-      "sha256": "1e40d12b7230084500022b733e243e786b6b08483954eb39be4c5da3c0fd1248",
-      "bytes": 9061
+      "sha256": "7c680548f6ddf5e393d7756dddedc895be665ceac3b9817672081468f86dd626",
+      "bytes": 10354
     },
     {
       "path": "ui/qt_native/playback_client.py",
@@ -10015,13 +10050,13 @@
     },
     {
       "path": "ui/qt_native/startup_controller.py",
-      "sha256": "62fc65dbb39e8b9d833e8e5392158a83ecc11a4579761c77dc7cdd9c2ec92c01",
-      "bytes": 39322
+      "sha256": "2f50bde9849e422f303a3d5d8364ad5f3d630f505c39f82deadfd5d039d4b5a0",
+      "bytes": 41736
     },
     {
       "path": "ui/qt_native/startup_types.py",
-      "sha256": "f8fccdf75cce085fd8bf20ca2311024490990587a0de87459dc77c830df0f38f",
-      "bytes": 3361
+      "sha256": "7393976f1695af03ec7fc3a51b208ffbc6528be158d59c454ff74817cd33dd86",
+      "bytes": 3541
     },
     {
       "path": "ui/qt_native/state_client.py",
@@ -10064,14 +10099,19 @@
       "bytes": 195424
     },
     {
+      "path": "ui/qt_native/webview2_install.py",
+      "sha256": "0f502ecc3c02d395fbac897172a0a22c632b9a59e245998e65083953629c2605",
+      "bytes": 3815
+    },
+    {
       "path": "ui/qt_native/webview2_player.py",
-      "sha256": "02b52625fecc4b75e27ca09c5ed5ef2055e50d00d38c562176f10e44fa463c19",
-      "bytes": 24428
+      "sha256": "4f4bdacf5051e40f80c3a4ea5c302f19cf07b77dbac3390c9f648ae538949e42",
+      "bytes": 25191
     },
     {
       "path": "ui/qt_native/webview_window.py",
-      "sha256": "2ac72fa7dca576ff5375dd0b5075b057c745e7c1a8d3a97b3374b709cc609a7b",
-      "bytes": 265746
+      "sha256": "93371b31e247d18da76b2836528c86017c57fe3a1e296b495326146d2013add7",
+      "bytes": 271620
     },
     {
       "path": "ui/qt_native/widgets/connectivity_status.py",
@@ -10230,8 +10270,8 @@
     },
     {
       "path": "ui/react-app/src/SmartDisplay.jsx",
-      "sha256": "e296898838872c15bbb92d802a002636dce9c82c8abbb5fedc5deaf1147a6bf7",
-      "bytes": 209532
+      "sha256": "bf2462db6480d428c123a720f71b39bbc6e38cdcab94a821b599a3278b052be8",
+      "bytes": 209864
     },
     {
       "path": "ui/react-app/src/SmartDisplay.longAnswer.test.jsx",
@@ -10240,8 +10280,8 @@
     },
     {
       "path": "ui/react-app/src/SmartDisplay.nativeVideo.test.jsx",
-      "sha256": "a6c436f44a67d38985d04f3ad79af8b3b3141e309daa5570544efb79cef3a7a6",
-      "bytes": 16970
+      "sha256": "dbcce12c14c15b40ac1f25f6e5bb1b25d3f1add0859ed69b9f547e52ba7acc2a",
+      "bytes": 19843
     },
     {
       "path": "ui/react-app/src/SmartDisplay.overlayLifecycle.test.jsx",
@@ -10352,6 +10392,11 @@
       "path": "ui/react-app/src/__tests__/youtubeIframePage.test.js",
       "sha256": "cde3d302440c99c0f680c41cab60c53ab9bafc37046abf1d715dbe3ce756c125",
       "bytes": 3217
+    },
+    {
+      "path": "ui/react-app/src/__tests__/youtubePlayerPage.test.js",
+      "sha256": "d46a307446cc08175b25122ecc1f1e6d04735063d7519fbe3de8432ffee60e22",
+      "bytes": 1186
     },
     {
       "path": "ui/react-app/src/assets/meteocons/animated/clear-day.svg",
@@ -11015,13 +11060,13 @@
     },
     {
       "path": "ui/react-app/src/components/RoomGroupsModal.jsx",
-      "sha256": "a7eed2b8cec90f1783eef9bc4cdbd37c2e23a6e9b4f4e2cbf516e56b99de7853",
-      "bytes": 27081
+      "sha256": "aeaac31c2543d630ff04c6142d2757be444c51133cf3547c08efc6b6331dbc1a",
+      "bytes": 27166
     },
     {
       "path": "ui/react-app/src/components/RoomGroupsModal.test.jsx",
-      "sha256": "65706986863779730db2a7c463d201a69a9bd64e707f08cc28959ef3324f9d26",
-      "bytes": 19026
+      "sha256": "fdc2f6c04b94778b9871bf39227f0e66d09fe727d43e3a18664a549df1dd2e42",
+      "bytes": 19800
     },
     {
       "path": "ui/react-app/src/components/SavedChatHistory.jsx",
@@ -11070,8 +11115,8 @@
     },
     {
       "path": "ui/react-app/src/components/SettingsModal.jsx",
-      "sha256": "8d1afbde1027e64cc5097663a5d80bca48ee70af55f324fa441001705a5aaa4d",
-      "bytes": 226339
+      "sha256": "c08f3f8b1464bc8d9343d9ebd7a5e09acab72c24faffb194580e52cfc084d99e",
+      "bytes": 226294
     },
     {
       "path": "ui/react-app/src/components/SettingsModal.localDiscovery.test.jsx",
@@ -11090,8 +11135,8 @@
     },
     {
       "path": "ui/react-app/src/components/SettingsModal.sidebar.test.jsx",
-      "sha256": "d137e2d47e4d8fc05c5727ab3ff12c30195a22b6fb7fb1a281ef267e79afb08f",
-      "bytes": 37379
+      "sha256": "c85ea184c419cff2b54590a0888731a4314eb981c342dd6213147a8aee8b572b",
+      "bytes": 39707
     },
     {
       "path": "ui/react-app/src/components/SettingsModal.spotifyStatus.test.jsx",
@@ -12325,8 +12370,8 @@
     },
     {
       "path": "ui/react-app/src/hooks/useSettingsDraft.js",
-      "sha256": "7013d451a2ed698071db6fd65da7a0a5f43e508f7b316d433e1b144d4210c5fe",
-      "bytes": 5009
+      "sha256": "00a63ffc42710f673205d17c5db1132bc36fcf835e31d2fe3c3afc519da20341",
+      "bytes": 5388
     },
     {
       "path": "ui/react-app/src/hooks/useSettingsDraft.test.jsx",
@@ -12835,8 +12880,8 @@
     },
     {
       "path": "ui/react-app/src/utils/nativeVideo.js",
-      "sha256": "fffb5977ec84ce78c0a8c2b57cac29c6f2421f9917a4fec6c1d8184910d8fc84",
-      "bytes": 6841
+      "sha256": "89069a2653da402936ff28e5afbce9831be5776a487e9d68dbeb0d24160ec5f5",
+      "bytes": 8376
     },
     {
       "path": "ui/react-app/src/utils/notifications.js",
@@ -13175,8 +13220,8 @@
     },
     {
       "path": "ui/static/webviews/youtube_iframe_v3.html",
-      "sha256": "5fc07ffd4c8b4468010cfd592854c62e0124c4752f84f5afdeec120c336160c2",
-      "bytes": 51669
+      "sha256": "ea91290117b62997a11fd4c40f38e48fd268c03b5b1312841253ff807d20e7f5",
+      "bytes": 51904
     },
     {
       "path": "ui/static/webviews/youtube_test.html",
@@ -13315,8 +13360,8 @@
     },
     {
       "path": "utils/desktop_updater.py",
-      "sha256": "6eb5bb80d3cd851caf2caa72ff572419ac74e0c2d14a822c65fbd1d17bfafe4c",
-      "bytes": 13761
+      "sha256": "d27597acd4193df36d51f25725878ded5e762eba2b11092332fd189f3853a553",
+      "bytes": 13838
     },
     {
       "path": "utils/diagnostics/__init__.py",
