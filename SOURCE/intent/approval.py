@@ -33,6 +33,7 @@ from intent.tool_types import RiskLevel
 from intent.sensitive_values import clip_for_log
 
 if TYPE_CHECKING:
+    from intent.active_task import PausedRequest
     from messaging.channel import MessageChannel
 
 logger = get_logger(__name__)
@@ -249,6 +250,8 @@ class _PendingConfirmation:
     # time.monotonic() when last asked. Not the task id: a question asked by the
     # approval bridge carries none, and it still belongs to the turn that asked.
     asked_at: float = 0.0
+    # The request this question interrupted (intent.active_task.PausedRequest).
+    paused_request: PausedRequest | None = None
 
 
 # A pending confirmation is answered in the conversation that asked for it.
@@ -724,6 +727,37 @@ class ApprovalManager:
             expires_at=pending.expires_at,
         )
 
+    def attach_paused_request(self, asked_since: float, paused: PausedRequest) -> None:
+        """Keep the unfinished request with every question asked since ``asked_since``."""
+
+        scope = current_confirmation_conversation_scope()
+        store = self._pending_store()
+        with store.lock:
+            for confirmation_id, pending in list(store.confirmations.items()):
+                if pending.conversation_scope == scope and pending.asked_at >= asked_since:
+                    store.confirmations[confirmation_id] = replace(pending, paused_request=paused)
+
+    def paused_request(self) -> PausedRequest | None:
+        """The request this conversation's newest open question interrupted."""
+
+        scope = current_confirmation_conversation_scope()
+        store = self._pending_store()
+        with store.lock:
+            self._prune_pending_confirmations(store, time.monotonic())
+            asked = [
+                pending
+                for pending in store.confirmations.values()
+                if pending.conversation_scope == scope and pending.paused_request is not None
+            ]
+        return max(asked, key=lambda pending: pending.asked_at).paused_request if asked else None
+
+    def withdraw_confirmation(self, confirmation_id: str) -> None:
+        """Drop a question that was never put to the user."""
+
+        store = self._pending_store()
+        with store.lock:
+            store.confirmations.pop(str(confirmation_id or ""), None)
+
     def pending_confirmations_for_prompt(self) -> list[dict[str, Any]]:
         """Return live pending confirmations for runtime prompt context."""
 
@@ -753,6 +787,7 @@ class ApprovalManager:
                         "_approval_confirmation_id": pending.confirmation_id,
                     },
                     "created_task_id": pending.created_task_id,
+                    "paused_request": pending.paused_request.lines() if pending.paused_request else [],
                 }
             )
         return frames

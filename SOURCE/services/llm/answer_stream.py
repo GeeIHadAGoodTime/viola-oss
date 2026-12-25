@@ -114,12 +114,27 @@ def long_answer_lead(text: str | None) -> list[str]:
     return lead
 
 
+def closing_confirm_question(text: str | None) -> str:
+    """The runtime's confirm-or-cancel question after an answer, or ``""``.
+
+    It needs a spoken reply, so shortening a long answer must not leave it out.
+    """
+    from intent.approval import confirm_or_cancel_question
+
+    asked = "\n\n%s" % confirm_or_cancel_question("\0").partition("\0")[0]
+    answer, lead, rest = (text or "").strip().rpartition(asked)
+    return (lead + rest).strip() if answer else ""
+
+
 def spoken_reply(text: str | None, *, english: bool = True, read_in_full: bool = False) -> str:
     """What Viola says for a finished reply spoken whole (not live)."""
     value = (text or "").strip()
     if read_in_full or not english or not is_long_answer(value):
         return value
-    return " ".join([*long_answer_lead(value), LONG_ANSWER_LINES])
+    question = closing_confirm_question(value)
+    lead = long_answer_lead(value.removesuffix(question))
+    return " ".join([*lead, LONG_ANSWER_LINES, *([question] if question else [])])
+
 
 # Set while a child agent runs inside a turn: its text is never the answer.
 _answer_events_muted: contextvars.ContextVar[bool] = contextvars.ContextVar("answer_events_muted", default=False)
@@ -679,23 +694,28 @@ class FinalAnswerSpeechGate:
                 len(self._spoken),
             )
         rest = final_sentences[matched:]
+        question = closing_confirm_question(final)
+        asked = [question] if question else []
         if self._long_answer_lines is not None:
             if self.read_in_full or not is_long_answer(final):
                 return " ".join(rest)
             if self._suffix_said:
-                return ""
-            return " ".join([*long_answer_lead(final)[matched:], self._long_answer_lines])
+                return question
+            lead = long_answer_lead(final.removesuffix(question))[matched:]
+            return " ".join([*lead, self._long_answer_lines, *asked])
         oversized = not self.read_in_full and (
             len(final_sentences) > MAX_LIVE_SENTENCES or len(final) > MAX_SPOKEN_CHARS
         )
         if not oversized:
             return " ".join(rest)
         if self._suffix_said:
-            return ""
+            return question
         budget = max(0, MAX_LIVE_SENTENCES - len(self._spoken))
+        if question:
+            rest = rest[: max(0, len(rest) - len(all_sentences(question)))]
         kept = rest[:budget]
         ending = [self._summary_suffix] if self._summary_suffix else []
-        return " ".join([*kept, *ending]) if kept or rest else ""
+        return " ".join([*(kept + ending if kept or rest else []), *asked])
 
 
 __all__ = [
@@ -712,6 +732,7 @@ __all__ = [
     "all_sentences",
     "answer_events_are_muted",
     "answer_events_muted",
+    "closing_confirm_question",
     "hold_reason",
     "is_long_answer",
     "is_quick_music_action",
