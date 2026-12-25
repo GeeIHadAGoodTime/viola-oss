@@ -434,7 +434,8 @@ export default function RoomGroupsModal({
         padding: overlayPadding,
         fontFamily: "'Segoe UI', 'SF Pro Display', -apple-system, sans-serif",
       }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      // No close on a click outside: the panel shows a pairing code to type on
+      // another device, and holds names being typed. X and Escape close it.
     >
       <div
         role="dialog"

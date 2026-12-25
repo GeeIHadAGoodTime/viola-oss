@@ -93,12 +93,12 @@ class NativeVideo(QObject):
             self._available = False
             if sys.platform == "win32":
                 from ui.qt_native import webview2_install
-                from ui.qt_native.webview2_player import loader_path, runtime_version
+                from ui.qt_native.webview2_player import runtime_problem, runtime_version
 
                 version = runtime_version()
                 self._available = version is not None
                 logger.info("Native video player: %s", f"WebView2 {version}" if version else "not available")
-                if version is None and loader_path().is_file():
+                if version is None and runtime_problem():
                     webview2_install.ensure_installed(self._runtime_installed.emit)
         return self._available
 
@@ -106,6 +106,14 @@ class NativeVideo(QObject):
         self._available = None
         if self.available():
             self.added.emit()
+
+    def runtime_problem(self) -> str:
+        """``"missing"`` or ``"outdated"`` when Windows' WebView2 is why, else ``""``."""
+        if self.available():
+            return ""
+        from ui.qt_native.webview2_player import runtime_problem
+
+        return runtime_problem()
 
     def open(self, path: str) -> bool:
         """Load the player page. ``path`` must be Viola's own player page."""
