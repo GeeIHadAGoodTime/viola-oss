@@ -56,6 +56,9 @@ class MainWindowBehaviourTests(unittest.TestCase):
     def test_leaving_full_screen_puts_the_page_back_inside_the_screen(self):
         _run("fullscreen")
 
+    def test_window_follows_a_change_to_a_small_screen(self):
+        _run("small_screen")
+
 
 def _use_private_desktop() -> None:
     import ctypes
@@ -171,6 +174,39 @@ def _case_fullscreen(app, module, spin) -> None:
             right = close.mapToGlobal(close.rect().topRight()).x()
             assert right <= screen.right(), f"Close button ends at {right}, screen at {screen.right()}"
         window.hide()
+
+
+def _case_small_screen(app, module, spin) -> None:
+    screen = app.primaryScreen()
+    full = screen.availableGeometry()
+    module.save_window_state((full.x(), full.y(), min(1100, full.width()), min(650, full.height())), False)
+    window = module.ViolaWebViewWindow(port=59999)
+    window.show()
+    spin(500)
+
+    # A test cannot change the real resolution, so the window is told that its
+    # screen is now 1024x768 at 125% (819x576 after the taskbar) and Qt's own
+    # signal for a changed screen is sent.
+    small = (full.x(), full.y(), 819, 576)
+    window._current_screen_rect = lambda: small
+    window.enter_fullscreen()
+    spin(300)
+    screen.availableGeometryChanged.emit(full)
+    window.exit_fullscreen()
+    spin(500)
+    assert window.geometry().getRect() == small, f"after full screen: {window.geometry().getRect()}"
+
+    window.showMaximized()
+    spin(300)
+    window.showNormal()
+    spin(500)
+    assert window.geometry().getRect() == small, f"after maximize: {window.geometry().getRect()}"
+
+    # Back on a large screen the usual minimum returns.
+    del window._current_screen_rect
+    screen.availableGeometryChanged.emit(full)
+    spin(200)
+    assert window.minimumSize().toTuple() == module.minimum_size_for(full.getRect())
 
 
 if __name__ == "__main__":

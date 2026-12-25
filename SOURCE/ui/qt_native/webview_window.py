@@ -218,6 +218,13 @@ def _fit_into(rect: Rect, screen: Rect) -> Rect:
     return x, y, w, h
 
 
+def minimum_size_for(screen: Rect | None) -> tuple[int, int]:
+    """The smallest window size, never larger than the screen's work area."""
+    if screen is None or screen[2] <= 0 or screen[3] <= 0:
+        return _WINDOW_MIN_SIZE
+    return min(_WINDOW_MIN_SIZE[0], screen[2]), min(_WINDOW_MIN_SIZE[1], screen[3])
+
+
 def resolve_window_placement(
     saved: dict | None,
     screens: list[Rect],
@@ -2945,11 +2952,7 @@ class ViolaWebViewWindow(QMainWindow):
         """Set the first-show geometry and maximized state (one rule, every launch)."""
         screens = self._available_screen_rects()
         (x, y, w, h), maximized = resolve_window_placement(load_window_state(), screens)
-        if screens:
-            sw, sh = screens[0][2], screens[0][3]
-            self.setMinimumSize(min(_WINDOW_MIN_SIZE[0], sw), min(_WINDOW_MIN_SIZE[1], sh))
-        else:
-            self.setMinimumSize(*_WINDOW_MIN_SIZE)
+        self.setMinimumSize(*minimum_size_for(screens[0] if screens else None))
         self.setGeometry(x, y, max(w, self.minimumWidth()), max(h, self.minimumHeight()))
         if maximized:
             # Applied by the first show(), so there is no normal-size flash.
@@ -2958,6 +2961,66 @@ class ViolaWebViewWindow(QMainWindow):
         # Only the real main window (built through _setup_window) remembers
         # its placement; test doubles and helper windows never write the file.
         self._window_state_tracking = True
+
+    def _current_screen_rect(self) -> Rect | None:
+        """The work area of the screen this window is on."""
+        screen = self.screen()
+        if screen is None:
+            return None
+        geo = screen.availableGeometry()
+        return (geo.x(), geo.y(), geo.width(), geo.height())
+
+    def _watch_screens(self) -> None:
+        """Follow resolution, scaling and monitor changes while Viola runs."""
+        handle = self.windowHandle()
+        if handle is None or handle is getattr(self, "_watched_window_handle", None):
+            return
+        self._watched_window_handle = handle
+        handle.screenChanged.connect(self._on_window_screen_changed)
+        app = QApplication.instance()
+        if getattr(self, "_screens_watched", False) or app is None:
+            return
+        self._screens_watched = True
+        app.screenAdded.connect(self._watch_screen)
+        for screen in app.screens():
+            self._watch_screen(screen)
+
+    def _watch_screen(self, screen) -> None:
+        screen.availableGeometryChanged.connect(self._on_screen_geometry_changed)
+
+    def _on_window_screen_changed(self, _screen=None) -> None:
+        """Moved to another monitor: only the size limit follows (it may be mid-drag)."""
+        self.setMinimumSize(*minimum_size_for(self._current_screen_rect()))
+
+    def _on_screen_geometry_changed(self, _geometry=None) -> None:
+        """The screen itself changed: keep the whole window, title bar buttons included, on it.
+
+        The minimum size used to be fixed at launch, so after a switch to
+        1024x768 (819 logical pixels wide at 125%) the window stayed 1024 wide
+        and its Close button was past the edge with no way to shrink it.
+        """
+        screen = self._current_screen_rect()
+        if screen is None or screen[2] <= 0 or screen[3] <= 0:
+            return
+        self.setMinimumSize(*minimum_size_for(screen))
+        self._fit_window_to(screen)
+
+    def _fit_window_to(self, screen: Rect) -> None:
+        before_fullscreen = getattr(self, "_geometry_before_fullscreen", None)
+        if before_fullscreen is not None:
+            self._geometry_before_fullscreen = QRect(*_fit_into(before_fullscreen.getRect(), screen))
+        if self.isFullScreen() or self.isMaximized() or self.isMinimized():
+            return
+        current = self.geometry().getRect()
+        fitted = _fit_into(current, screen)
+        if fitted != current:
+            self.setGeometry(*fitted)
+
+    def _fit_oversized_window(self) -> None:
+        """Back to normal size on a screen the remembered rectangle no longer fits."""
+        screen = self._current_screen_rect()
+        if screen is not None and (self.width() >= screen[2] or self.height() >= screen[3]):
+            self._fit_window_to(screen)
 
     def _remember_window_state(self) -> None:
         """Save the normal rectangle and maximized flag for the next launch."""
@@ -3113,6 +3176,7 @@ class ViolaWebViewWindow(QMainWindow):
     def showEvent(self, event) -> None:
         """Give the native window the styles Windows Snap needs, once it exists."""
         super().showEvent(event)
+        self._watch_screens()
         # Shown again from the tray or a second launch without a state change:
         # re-read the state so the glyph never says "maximize" while maximized.
         self._sync_title_bar_window_state()
@@ -3916,6 +3980,9 @@ class ViolaWebViewWindow(QMainWindow):
         if event.type() == QEvent.Type.WindowStateChange:
             self._sync_fullscreen_controls()
             self._remember_window_state()
+            if self.windowState() == Qt.WindowState.WindowNoState:
+                # The new geometry is applied after this event.
+                QTimer.singleShot(0, self._fit_oversized_window)
             # Back from the taskbar, which does not go through restore_window.
             old_state = event.oldState() if hasattr(event, "oldState") else Qt.WindowState.WindowNoState
             if old_state & Qt.WindowState.WindowMinimized and not self.isMinimized():
