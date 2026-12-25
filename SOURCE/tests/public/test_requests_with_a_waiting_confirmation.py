@@ -111,6 +111,8 @@ class ScriptedModelCase(unittest.IsolatedAsyncioTestCase):
             reply = replies.pop(0)
             if isinstance(reply, Exception):
                 raise reply
+            if callable(reply):
+                reply = await reply()
             return reply
 
         async def run_tool(name, args, *_a, **_k):

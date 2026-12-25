@@ -1917,6 +1917,10 @@ def _tool_allowed_by_executor(executor: AgentExecutor, tool_name: str) -> bool:
 
 # A model turn slower than this is logged with how long it took.
 _SLOW_MODEL_CALL_S = 20.0
+# One model call can use up a minute (60 s an attempt, then retries) and the
+# screen showed the same spinner all along. Only the message is timed here: the
+# call itself keeps running.
+_SHOW_WAITING_AFTER_S = 10.0
 
 
 async def run_agent_loop(
@@ -3125,12 +3129,28 @@ async def run_agent_loop(
         """
         from services.llm.cost_circuit_breaker import call_waiting_out_per_minute_limit
 
+        waiting_shown = False
+
+        async def _show_waiting() -> None:
+            nonlocal waiting_shown
+            await asyncio.sleep(_SHOW_WAITING_AFTER_S)
+            waiting_shown = True
+            await executor._broadcast_status_text("Waiting for AI service", iterations)
+
         started = time.monotonic()
-        response = await call_waiting_out_per_minute_limit(
-            lambda: provider.route_command_native(**turn_kwargs),
-            cancelled=lambda: bool(getattr(executor, "_cancelled", False)),
-            label="agent task %s" % task_id,
-        )
+        # A helper's wait is not the user's: its parent goes on meanwhile.
+        notice = None if _current_subagent_id(executor) else asyncio.create_task(_show_waiting())
+        try:
+            response = await call_waiting_out_per_minute_limit(
+                lambda: provider.route_command_native(**turn_kwargs),
+                cancelled=lambda: bool(getattr(executor, "_cancelled", False)),
+                label="agent task %s" % task_id,
+            )
+        finally:
+            if notice is not None:
+                notice.cancel()
+        if waiting_shown:
+            await executor._broadcast_status_text("Working on it", iterations)
         # 1.0.5 build 10: "close the browser" spent 65 s in its first model
         # call while a background agent ran, and nothing in the log said so.
         elapsed = time.monotonic() - started

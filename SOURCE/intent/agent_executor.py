@@ -12494,6 +12494,30 @@ class AgentExecutor:
         self._update_overlay_status(progress)
         return progress
 
+    async def _broadcast_status_text(self, text: str, step_number: int) -> None:
+        """Show a status line that belongs to no tool (no trace row, no tool event)."""
+        try:
+            from ui.websocket.event_hub import get_event_hub
+
+            hub = get_event_hub()
+            if hub is not None:
+                await hub.broadcast(
+                    "agent_progress",
+                    {
+                        "tool_name": "",
+                        "step_number": step_number,
+                        "status": "working",
+                        "duration_ms": 0,
+                        "progress": text,
+                        "message": text,
+                    },
+                    user_id=self._get_effective_user_id(),
+                    force=True,
+                )
+        except Exception as exc:  # noqa: BLE001, RUF100 - a status line never breaks the turn
+            logger.debug("Status text broadcast failed: %s", exc)
+        self._update_overlay_status(text)
+
     async def _broadcast_agent_step(
         self,
         tool_name: str,
