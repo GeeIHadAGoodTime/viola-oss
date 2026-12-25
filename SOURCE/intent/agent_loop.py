@@ -79,7 +79,7 @@ from services.conversation.context_frames import (
 )
 from services.conversation.frame_rendering import render_for_anthropic
 from services.conversation.message_invariants import SYNTHETIC_TOOL_RESULT_CONTENT
-from services.llm.operator_diagnostics import user_message_for_operator_diagnostic
+from services.llm.operator_diagnostics import classify_llm_operator_error, user_message_for_operator_diagnostic
 from services.llm.prompts import build_provider_prompt_bundle
 
 logger = get_logger(__name__)
@@ -2690,6 +2690,7 @@ async def run_agent_loop(
     reconstruct_executor_content_replacement_state(executor, loop_messages)
 
     _waiting_question: _WaitingQuestion | None = None
+    _llm_failure: dict[str, Any] | None = None
     _max_output_recovery_count = 0
     _pending_initial_response = _tool_call_to_response(initial_tool_call)
     _loop_sent_message_count = 0
@@ -4017,6 +4018,7 @@ async def run_agent_loop(
                     )
                 else:
                     logger.exception("Agent turn %d failed: %s", iterations, exc)
+                _llm_failure = classify_llm_operator_error(exc)
                 executor._llm_error_occurred = True
                 outcome = "llm_error"
                 break
@@ -5474,6 +5476,7 @@ async def run_agent_loop(
                 user_text,
                 tools_called,
                 reason=("llm_error" if executor._llm_error_occurred else "empty_final"),
+                operator_diagnostic=_llm_failure,
             )
             _set_final_response(
                 executor,

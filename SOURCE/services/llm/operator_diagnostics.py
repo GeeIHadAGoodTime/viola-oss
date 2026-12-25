@@ -399,6 +399,8 @@ def user_message_for_operator_diagnostic(diagnostic: dict[str, Any]) -> str | No
         )
     if category == "provider_connection_error":
         return "I couldn't reach my AI provider just now. Check your connection and try again."
+    if category == "llm_provider_error":
+        return "My AI provider returned an error I don't recognize, so I had to stop. Please try again."
     return None
 
 

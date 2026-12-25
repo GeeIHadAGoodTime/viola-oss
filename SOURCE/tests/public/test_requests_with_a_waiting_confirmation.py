@@ -76,7 +76,9 @@ def says(text):
     return {"type": "answer", "answer": text}
 
 
-class WaitingConfirmationTests(unittest.IsolatedAsyncioTestCase):
+class ScriptedModelCase(unittest.IsolatedAsyncioTestCase):
+    """The real executor and approval store, with a model that follows a script."""
+
     def setUp(self):
         from config.settings import settings
         from intent.approval import ApprovalManager
@@ -106,7 +108,10 @@ class WaitingConfirmationTests(unittest.IsolatedAsyncioTestCase):
         async def model(messages=None, **_kwargs):
             self.sent.append(copy.deepcopy(messages))
             assert replies, "the model was asked for one more turn than expected"
-            return replies.pop(0)
+            reply = replies.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
 
         async def run_tool(name, args, *_a, **_k):
             self.ran.append((name, dict(args)))
@@ -151,6 +156,8 @@ class WaitingConfirmationTests(unittest.IsolatedAsyncioTestCase):
 
         self.approval_turn_start = time.monotonic()
 
+
+class WaitingConfirmationTests(ScriptedModelCase):
     def last_text(self):
         return json.dumps(self.sent[-1])
 

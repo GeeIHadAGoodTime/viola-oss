@@ -533,10 +533,33 @@ def _child_success_result(answer: str, child_result: AgentResult | None = None) 
     )
 
 
+_CHILD_FAILURE_REPORT_CHARS = 1500
+
+
+class ChildAgentFailedError(RuntimeError):
+    """A helper that failed. Its message can be logged; ``report`` is for the model only."""
+
+    def __init__(self, message: str, report: str = "") -> None:
+        super().__init__(message)
+        self.report = report
+
+
+def _child_failure_report(child_result: AgentResult) -> str:
+    """What a failed helper said went wrong, or ``""`` when it said nothing."""
+    answer = str(child_result.answer or "").strip()
+    parts = [answer] if answer and answer != _AGENT_FINAL_ANSWER_FALLBACK_SENTINEL else []
+    diagnostic = child_result.params.get("outcome_diagnostic") if isinstance(child_result.params, dict) else None
+    reason = str(diagnostic.get("reason") or "").strip() if isinstance(diagnostic, dict) else ""
+    if reason:
+        parts.append("Recorded reason: %s" % reason)
+    return "\n".join(parts)[:_CHILD_FAILURE_REPORT_CHARS]
+
+
 def _child_answer_text(result: ToolResult | str) -> str:
     if isinstance(result, ToolResult):
         if not result.ok:
-            raise RuntimeError(result.error or "Child agent failed.")
+            report = str(result.data.get("report") or "") if isinstance(result.data, dict) else ""
+            raise ChildAgentFailedError(result.error or "Child agent failed.", report)
         data = result.data
         if isinstance(data, dict):
             for key in ("answer", "final_text"):
@@ -8614,7 +8637,7 @@ class AgentExecutor:
                     restored_messages_include_user_text=True,
                 )
             if not child_result.ok:
-                child_error = str(child_result.error or child_result.answer or "Child agent failed.").strip()
+                child_error = str(child_result.error or "the helper gave no reason").strip()
                 try:
                     subagent_lifecycle.update_status(child_agent_id, "failed", user_id=self._get_effective_user_id())
                 except (RuntimeError, TypeError, ValueError):
@@ -8630,8 +8653,11 @@ class AgentExecutor:
                         error_category="SUBAGENT_PROVIDER_UNSUPPORTED",
                         retryable=False,
                     )
+                report = _child_failure_report(child_result)
                 return ToolResult(
                     ok=False,
+                    # The error is logged, so the helper's own words go in data.
+                    data={"report": report} if report else None,
                     error="Subtask failed: %s" % child_error[:200],
                     error_category="SUBAGENT_FAILED",
                     retryable=False,
@@ -10212,7 +10238,8 @@ class AgentExecutor:
                     raise
 
                 except Exception as exc:
-                    finalize_stream(stream_id, error=True, message=str(exc))
+                    failure = getattr(exc, "report", "") or str(exc)
+                    finalize_stream(stream_id, error=True, message=failure)
                     try:
                         dispatch_lifecycle(
                             "SubagentStop",
@@ -10225,7 +10252,7 @@ class AgentExecutor:
                         subagent_type=effective_subagent_type,
                         status="failed",
                         elapsed_ms=int((time.monotonic() - started_at) * 1000),
-                        error=str(exc),
+                        error=failure,
                     )
                     raise
 
