@@ -19,6 +19,8 @@ from intent.tool_types import ToolResult
 
 _log = get_logger(__name__)
 
+# Errors are logged, so this one does not repeat the place.
+_PLACE_NOT_FOUND = "No place with that name was found. Check the spelling, or ask for the region or a town nearby."
 _MISSING_CONDITIONS = {"", "unknown", "unavailable", "not available", "n/a", "none"}
 _TRAILING_DATE_SUFFIXES = (
     re.compile(r"\s+(?:today|tonight|tomorrow)\s*$", re.IGNORECASE),
@@ -360,6 +362,7 @@ def _result_from_weather_payload(
         forecast_low = forecast_low if forecast_low is not None else today.get("low_f") or today.get("low")
 
     daily = _normalize_daily_forecast(forecast, payload, now=now)
+    matched_place = str(payload.get("matched_place") or "").strip()
     weekend = _weekend_note(daily, _forecast_reference_date(payload, now=now)) if daily else None
 
     parts = []
@@ -394,11 +397,26 @@ def _result_from_weather_payload(
 
     message = " ".join(parts) if parts else "Weather data unavailable for %s." % location
 
+    not_found = bool(payload.get("place_not_found"))
     return ToolResult(
-        ok=True,
+        ok=not not_found,
+        error=_PLACE_NOT_FOUND if not_found else None,
         data={
+            **(
+                {
+                    "asked_for": city,
+                    "note": "The forecast source guessed the place in location instead. Tell the user the place "
+                    "they asked for was not found. Use this forecast only by its own place name, and only if "
+                    "that is clearly the place they meant.",
+                }
+                if not_found
+                else {}
+            ),
             "message": message,
             "location": location,
+            # The full name of the place this forecast is for. A name can match a
+            # different place than the user meant, so the model gets to see it.
+            **({"matched_place": matched_place} if matched_place else {}),
             "temperature_f": temp_f,
             "condition": condition,
             "feels_like_f": feels_like,
@@ -420,6 +438,10 @@ async def weather_handler(city: str = "") -> ToolResult:
             direct_payload = await _fetch_direct_weather_payload(requested_city)
             if direct_payload is not None:
                 return _result_from_weather_payload(direct_payload, requested_city)
+            from backend.weather_fetch import place_not_found
+
+            if place_not_found(requested_city):
+                return ToolResult(ok=False, data={"asked_for": requested_city}, error=_PLACE_NOT_FOUND)
 
         payload, error = await _fetch_endpoint_weather_payload(requested_city)
     except (ImportError, RuntimeError, ValueError, OSError) as exc:
