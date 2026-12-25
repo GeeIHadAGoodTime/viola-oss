@@ -59,6 +59,12 @@ class MainWindowBehaviourTests(unittest.TestCase):
     def test_window_follows_a_change_to_a_small_screen(self):
         _run("small_screen")
 
+    def test_slow_start_keeps_waiting_and_opens_by_itself(self):
+        _run("slow_start")
+
+    def test_stuck_start_is_reported_and_still_recovers(self):
+        _run("stuck_start")
+
 
 def _use_private_desktop() -> None:
     import ctypes
@@ -207,6 +213,79 @@ def _case_small_screen(app, module, spin) -> None:
     screen.availableGeometryChanged.emit(full)
     spin(200)
     assert window.minimumSize().toTuple() == module.minimum_size_for(full.getRect())
+
+
+def _start_with_backend(module, start_backend, **policy):
+    """The real window and the real coordinator around a stand-in backend boot."""
+    from types import SimpleNamespace
+
+    from ui.qt_native import startup_controller
+    from ui.qt_native.startup_types import HealthStatus, StartupPolicy
+
+    booted = []
+
+    def boot(host, port, _policy):
+        start_backend()
+        booted.append(True)
+        return startup_controller.BackendStartupResult(boot=SimpleNamespace(music=None))
+
+    startup_controller._start_backend = boot
+    window = module.ViolaWebViewWindow(port=59999)
+    window.opened, window.failures, window.pages = [], [], []
+    window._load_react_ui = lambda: window.opened.append(True)
+    real_set_html = window.webview.setHtml
+    window.webview.setHtml = lambda text, *a: (window.pages.append(text), real_set_html(text, *a))
+    coordinator = startup_controller.StartupCoordinator(
+        api_client=SimpleNamespace(backend_ready=False, base_url="http://localhost:59999"),
+        host="127.0.0.1",
+        port=59999,
+        policy=StartupPolicy(initial_probe_delay_ms=20, readiness_backoff_ms=(50,), **policy),
+        health_probe=lambda: HealthStatus(ready=bool(booted), status="ok" if booted else "starting"),
+    )
+    window.attach_startup_coordinator(coordinator)
+    coordinator.failed.connect(lambda phase, _payload: window.failures.append(phase))
+    window.show()
+    coordinator.start()
+    return window, coordinator
+
+
+def _case_slow_start(app, module, spin) -> None:
+    import ast
+    import time
+
+    text = Path(__file__).read_text(encoding="utf-8")
+
+    def slow_but_working():
+        until = time.monotonic() + 3.0
+        while time.monotonic() < until:
+            ast.unparse(ast.parse(text))  # real work, spread over much code, as loading modules is
+
+    window, _ = _start_with_backend(module, slow_but_working, readiness_timeout_s=1.0, slow_start_notice_s=0.5)
+    spin(2000)
+    assert window.failures == [], f"a start that was still working was called failed: {window.failures}"
+    assert not window.opened
+    assert "still starting" in window.pages[-1], "the user was not told that Viola is still starting"
+    spin(2500)
+    assert window.opened == [True] and window.failures == []
+
+
+def _case_stuck_start(app, module, spin) -> None:
+    import threading
+
+    release = threading.Event()
+    window, coordinator = _start_with_backend(module, release.wait, readiness_timeout_s=1.0, slow_start_notice_s=0.5)
+    spin(2500)
+    assert window.failures == ["readiness_timeout"], window.failures
+    assert "Backend Failed" in window.pages[-1]
+    # "Try again" while the first boot is still running waits for it again.
+    window._retry_startup()
+    assert coordinator.state().value != "failed"
+    spin(2000)
+    assert window.failures == ["readiness_timeout"] * 2, window.failures
+    # And without any click the window opens once the backend does come up.
+    release.set()
+    spin(1500)
+    assert window.opened == [True]
 
 
 if __name__ == "__main__":

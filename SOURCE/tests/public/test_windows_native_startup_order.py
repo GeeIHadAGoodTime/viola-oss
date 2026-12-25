@@ -376,6 +376,7 @@ class StartupSurfaceVisibilityTests(unittest.TestCase):
             in {
                 "attach_startup_coordinator",
                 "_on_backend_failed",
+                "_on_backend_still_starting",
                 "_on_backend_ready",
                 "_retry_startup",
                 "closeEvent",
@@ -404,6 +405,7 @@ class StartupSurfaceVisibilityTests(unittest.TestCase):
             def __init__(self):
                 self.ready = SignalSeam()
                 self.failed = SignalSeam()
+                self.still_starting = SignalSeam()
                 self.retry_calls = 0
                 self.terminal = False
 
