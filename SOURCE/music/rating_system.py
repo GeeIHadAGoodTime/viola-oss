@@ -26,7 +26,9 @@ if TYPE_CHECKING:
 log = get_logger("viola.music.rating")
 
 _DB_FILENAME = "state.sqlite3"
-_ENC_PREFIX = "enc:"
+_ENC_PREFIX = "enc:"  # the server's field encryption (JWT secret)
+# On the PC the titles use the key the conversations in the same file use.
+_LOCAL_ENC_PREFIX = "enc-local:"
 _LEGACY_FILENAME = "song_ratings.json"
 _SCHEMA_LOCK = threading.Lock()
 
@@ -222,8 +224,8 @@ class SqliteRatingBackend:
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(user_id, video_id)
                 DO UPDATE SET
-                    title = excluded.title,
-                    artist = excluded.artist,
+                    title = CASE WHEN excluded.title = '' THEN song_ratings.title ELSE excluded.title END,
+                    artist = CASE WHEN excluded.title = '' THEN song_ratings.artist ELSE excluded.artist END,
                     score = excluded.score,
                     play_count = excluded.play_count,
                     skip_count = excluded.skip_count,
@@ -234,6 +236,26 @@ class SqliteRatingBackend:
                 records,
             )
         return len(records)
+
+    def replace_texts(self, changes: list[tuple[str, str | None, str, str, str, str | None]]) -> None:
+        """Swap title and artist where the row still holds the old ones: all of ``changes``, or none.
+
+        Each change is ``(new_title, new_artist, user_id, video_id, old_title, old_artist)``.
+        """
+        conn = self._connection()
+        # Overwrite the replaced text in the file instead of leaving it in free space.
+        conn.execute("PRAGMA secure_delete=ON")
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            conn.executemany(
+                "UPDATE song_ratings SET title = ?, artist = ? "
+                "WHERE user_id = ? AND video_id = ? AND title IS ? AND artist IS ?",
+                changes,
+            )
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        conn.execute("COMMIT")
 
     def delete_rating(self, user_id: str, video_id: str) -> None:
         with self._connection():
@@ -433,7 +455,6 @@ class RatingSystem:
         defer_load: bool = False,
     ):
         self._lock = threading.RLock()
-        self._encryptor = self._init_encryptor()
         self._user_ratings: dict[str, dict[str, SongRating]] = {}
 
         self._legacy_storage_path, resolved_db_path = self._resolve_storage_paths(storage_path)
@@ -444,6 +465,8 @@ class RatingSystem:
             database_url=database_url,
         )
         self._db_path = self._backend.db_path
+        # The PC has no JWT secret, so its log line about that would be wrong.
+        self._encryptor = self._init_encryptor(expected=self._backend.is_postgres)
 
         # defer_load lets an async construction path (get_rating_system_async)
         # build the instance WITHOUT the synchronous ``load()`` -> Postgres
@@ -524,7 +547,7 @@ class RatingSystem:
             return sum(len(user_ratings) for user_ratings in self._user_ratings.values())
 
     @staticmethod
-    def _init_encryptor():
+    def _init_encryptor(*, expected: bool = True):
         """Try to initialize field encryptor for title/artist encryption at rest."""
         try:
             from auth.field_encryption import get_field_encryptor
@@ -533,15 +556,33 @@ class RatingSystem:
             log.info("Song rating field encryption enabled")
             return encryptor
         except (ValueError, ImportError, Exception) as exc:
-            log.warning(
-                "Song rating encryption disabled (title/artist stored as plaintext): %s",
+            (log.warning if expected else log.debug)(
+                "Song rating field encryption unavailable: %s",
                 exc,
             )
             return None
 
+    def _local_encryption(self) -> Any | None:
+        """The PC's own encryption, shared with the conversations; None when no key can be had."""
+        from services.memory.store import _get_memory_encryption
+
+        encryption = _get_memory_encryption(db_path=self._backend.db_path)
+        return encryption if encryption.encryption_available else None
+
     def _decrypt_field(self, value: str | None, field_name: str, video_id: str) -> str | None:
-        """Decrypt a field value if it has the enc: prefix."""
-        if not value or not isinstance(value, str) or not value.startswith(_ENC_PREFIX):
+        """Decrypt a field value if it has an encryption prefix."""
+        if not value or not isinstance(value, str):
+            return value
+        if value.startswith(_LOCAL_ENC_PREFIX):
+            try:
+                encryption = self._local_encryption()
+                if encryption is None:
+                    raise RuntimeError("no key")
+                return encryption.decrypt(value[len(_LOCAL_ENC_PREFIX) :], allow_plaintext=False)
+            except Exception as exc:  # noqa: BLE001, RUF100 - an unreadable title must not cost the rating
+                log.warning("Failed to decrypt %s for %s: %s", field_name, video_id, exc)
+                return value
+        if not value.startswith(_ENC_PREFIX):
             return value
         if self._encryptor is None:
             log.warning(
@@ -557,10 +598,54 @@ class RatingSystem:
             return value
 
     def _encrypt_field(self, value: str | None) -> str | None:
-        """Encrypt a field value with enc: prefix, or return plaintext if unavailable."""
-        if not value or self._encryptor is None:
+        """Encrypt a field value and mark it with its prefix.
+
+        A value that could not be decrypted is still encrypted and stays as it
+        is. On the PC, without a key, the text is left out ("" keeps what the
+        row already has): the rating is saved, the title is never written openly.
+        """
+        if not value or value.startswith((_ENC_PREFIX, _LOCAL_ENC_PREFIX)):
+            return value
+        if not self._backend.is_postgres:
+            encryption = self._local_encryption()
+            if encryption is None:
+                log.warning("Song rating saved without its title: no encryption key available")
+                return ""
+            return _LOCAL_ENC_PREFIX + encryption.encrypt(value)
+        if self._encryptor is None:
             return value
         return _ENC_PREFIX + self._encryptor.encrypt(value)
+
+    def _encrypt_open_titles(self, rows: list[Any]) -> None:
+        """Encrypt the titles that versions up to 1.0.6 stored as plain text on the PC.
+
+        Safe to repeat: only rows that still hold open text are changed, all in
+        one transaction, and an interrupted or failed pass leaves every row as it
+        was for the next start.
+        """
+        if not isinstance(self._backend, SqliteRatingBackend):
+            return
+
+        def _is_open(value: Any) -> bool:
+            return bool(value) and not str(value).startswith((_ENC_PREFIX, _LOCAL_ENC_PREFIX))
+
+        open_rows = [row for row in rows if _is_open(row["title"]) or _is_open(row["artist"])]
+        if not open_rows or self._local_encryption() is None:
+            return
+        self._backend.replace_texts(
+            [
+                (
+                    self._encrypt_field(row["title"]) or "",
+                    self._encrypt_field(row["artist"]),
+                    row["user_id"],
+                    row["video_id"],
+                    row["title"],
+                    row["artist"],
+                )
+                for row in open_rows
+            ]
+        )
+        log.info("Encrypted the titles of %d stored song rating(s)", len(open_rows))
 
     def _row_to_song_rating(self, row: Any) -> SongRating:
         video_id = str(row["video_id"])
@@ -728,11 +813,17 @@ class RatingSystem:
         with self._lock:
             self._backend.initialize()
             try:
-                self._user_ratings = self._load_from_rows(self._backend.load_rows())
+                rows = self._backend.load_rows()
+                self._user_ratings = self._load_from_rows(rows)
             except Exception as exc:
                 log.error("Failed to load ratings from database: %s", exc)
                 self._user_ratings = {}
                 return
+
+            try:
+                self._encrypt_open_titles(rows)
+            except Exception as exc:  # noqa: BLE001, RUF100 - the ratings are loaded; the next start tries again
+                log.warning("Could not encrypt stored song titles yet: %s", exc)
 
             try:
                 self._migrate_legacy_json_if_needed()
@@ -768,6 +859,10 @@ class RatingSystem:
             return
         with self._lock:
             self._user_ratings = self._load_from_rows(rows)
+            try:
+                self._encrypt_open_titles(rows)
+            except Exception as exc:  # noqa: BLE001, RUF100 - the ratings are loaded; the next start tries again
+                log.warning("Could not encrypt stored song titles yet: %s", exc)
         if self._user_ratings:
             log.info(
                 "Loaded song ratings for %s user(s) from %s (async)",
@@ -844,7 +939,7 @@ class RatingSystem:
             self._upsert_rating(uid, song_rating)
 
         rating_text = "liked" if rating == 1 else "disliked"
-        log.info("User %s song: %s (%s)", rating_text, title, video_id)
+        log.info("User %s song %s", rating_text, video_id)
         return song_rating
 
     def thumbs_up(
