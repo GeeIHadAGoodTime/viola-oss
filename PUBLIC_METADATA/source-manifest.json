@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "ec1e7dfda8b5484463426cb54eaa57ebf0306217",
-  "sha256": "919bb754f5d1fac5f78c5b76cb8493b6af4836b0543933016d0d1a4248844711",
+  "revision": "acec83d8dcb50272b8fbb5da8a7191bbdd03d4ad",
+  "sha256": "684e2358f2919aca8cf553d806f4ac43907d76f22de2f1b35730fca2bc83ec18",
   "files": [
     {
       "path": ".env.example",
@@ -6345,8 +6345,8 @@
     },
     {
       "path": "tests/public/test_main_window_behaviour.py",
-      "sha256": "dde55d809f4f3891aca3ba03f60baff01fb19225919c3b1219d6b8a0e8ddd072",
-      "bytes": 10991
+      "sha256": "0c186414d654916685ee93ae0d08ac66b15052481347d91fa6b25a4cae85a2d2",
+      "bytes": 14312
     },
     {
       "path": "tests/public/test_month_gift_entitlement.py",
@@ -6520,8 +6520,8 @@
     },
     {
       "path": "tests/public/test_startup_websocket_credentials.py",
-      "sha256": "c4cbb82a66fe86d70332da3dec95321345ee1151f1625e2ae1d301d8d7bff838",
-      "bytes": 7082
+      "sha256": "b00c4471d219a80c99ce1565410ed8678549ae9dff6ba23e274391ed3239c264",
+      "bytes": 7229
     },
     {
       "path": "tests/public/test_startup_window_stays_responsive.py",
@@ -10110,8 +10110,8 @@
     },
     {
       "path": "ui/qt_native/webview_window.py",
-      "sha256": "93371b31e247d18da76b2836528c86017c57fe3a1e296b495326146d2013add7",
-      "bytes": 271620
+      "sha256": "f1e6374432020bc858fb66a94cd6258454966c4c84aab450cc12791c33773122",
+      "bytes": 273497
     },
     {
       "path": "ui/qt_native/widgets/connectivity_status.py",
