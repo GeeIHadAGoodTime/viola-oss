@@ -376,6 +376,19 @@ describe('error 5 in the page player when WebView2 is the reason', () => {
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 
+  it('says Viola is adding it while that is still going on', async () => {
+    const text = /Viola is adding a Microsoft component that music needs\. Try another song in a minute\./;
+    expect(await stopInIframe('installing')).toMatch(text);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('asks again when the song stops, because adding it can fail after the page opened', async () => {
+    const answers = ['installing', 'missing'];
+    window.viola.nativeVideoRuntimeProblem = (callback) => callback(answers.length > 1 ? answers.shift() : answers[0]);
+    expect(await stopInIframe()).toMatch(/Install it from/);
+    expect(screen.queryByText(/Viola is adding/)).toBeNull();
+  });
+
   it.each([['another reason', ''], ['a shell that cannot say', undefined]])('does not blame WebView2 for %s', async (_name, problem) => {
     expect(await stopInIframe(problem)).toBeUndefined();
     expect(screen.queryByText(/WebView2/)).toBeNull();
