@@ -2303,6 +2303,12 @@ class CustomTitleBar(QWidget):
         self.btn_close.clicked.connect(self._parent.close)
         layout.addWidget(self.btn_close)
 
+        # Like Windows' own caption buttons, these never take the keyboard from
+        # the page when clicked: with the focus left on the full screen button
+        # the next space bar pressed it again. Tab still reaches them.
+        for button in (self.btn_fullscreen, self.btn_minimize, self.btn_maximize, self.btn_close):
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+
     def _create_icon_from_svg(self, svg_content: str) -> QIcon:
         """Create a QIcon from SVG string."""
         from PySide6.QtGui import QImage, QPainter
@@ -3210,6 +3216,7 @@ class ViolaWebViewWindow(QMainWindow):
         # constant, so a signed-in reload always finds them present regardless.
         self.webview.loadFinished.connect(self._refresh_credentials_after_load)
         self.webview.loadFinished.connect(self._reconnect_bridge_after_reload)
+        self.webview.loadFinished.connect(self._return_keyboard_to_page)
         self.webview.setStyleSheet("background-color: #000000;")
         self.webview.setHtml(_LOADING_HTML)  # breathing icon while backend starts
         self._content_stack.addWidget(self.webview)
@@ -3330,6 +3337,7 @@ class ViolaWebViewWindow(QMainWindow):
 
         self._content_stack.setCurrentIndex(0)
         layout.addWidget(self._content_stack)
+        self.webview.setFocus()
 
         # Configure webview settings
         settings = self.webview.settings()
@@ -3484,6 +3492,8 @@ class ViolaWebViewWindow(QMainWindow):
             child = event.child()
             if isinstance(child, QWidget):
                 child.installEventFilter(self)
+                # Not the page's input widget yet; it is once this event is done.
+                QTimer.singleShot(0, self._return_keyboard_to_page)
 
         if event.type() == QEvent.Type.TouchBegin and self._handle_fullscreen_title_bar_touch(watched, event):
             event.accept()
@@ -3514,6 +3524,18 @@ class ViolaWebViewWindow(QMainWindow):
                 event.accept()
                 return True
         return super().eventFilter(watched, event)
+
+    def _return_keyboard_to_page(self, _ok: bool = True) -> None:
+        """Give the page the keyboard when it is only the title bar that has it.
+
+        Chromium swaps the page's input widget on the first real page load, and
+        Qt then moves the focus on to the next widget, the full screen button:
+        what was typed right after opening was lost and the first space went
+        full screen. Focus the user put anywhere else is left alone.
+        """
+        focused = self.focusWidget()
+        if focused is None or focused is self or self.title_bar.isAncestorOf(focused):
+            self.webview.setFocus()
 
     def _window_pos_from_mouse_event(self, watched: QObject, event: QMouseEvent) -> QPoint | None:
         """Map mouse events from child widgets into this window's coordinate space."""
