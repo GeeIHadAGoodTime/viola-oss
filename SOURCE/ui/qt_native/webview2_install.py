@@ -17,6 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from core.logging_config import get_logger
+from core.subprocess_utils import NO_WINDOW
 
 logger = get_logger(__name__)
 
@@ -76,7 +77,7 @@ def _install() -> None:
         done = subprocess.run(
             [str(installer), "/silent", "/install"],
             timeout=_INSTALL_TIMEOUT_S,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            creationflags=NO_WINDOW,
             check=False,
         )
     # The installer's exit code is not the answer: it also reports an error when
