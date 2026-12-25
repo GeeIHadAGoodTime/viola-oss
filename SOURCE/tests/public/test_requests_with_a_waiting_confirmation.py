@@ -97,6 +97,7 @@ class WaitingConfirmationTests(unittest.IsolatedAsyncioTestCase):
         self.approval = ApprovalManager()
         self.ran: list[tuple[str, dict]] = []
         self.sent: list[list[dict]] = []
+        self.tool_data: dict[str, dict] = {}
 
     async def turn(self, user_text, *script):
         """One user message, answered by the scripted model turns."""
@@ -109,7 +110,8 @@ class WaitingConfirmationTests(unittest.IsolatedAsyncioTestCase):
 
         async def run_tool(name, args, *_a, **_k):
             self.ran.append((name, dict(args)))
-            return {"success": True, "data": {"text": "%s ok" % name}}
+            data = self.tool_data.get(args.get("action"), {"text": "%s ok" % name})
+            return {"success": True, "data": data}
 
         names = ("memory", "weather", "timer")
         provider = MagicMock()
@@ -247,6 +249,20 @@ class WaitingConfirmationTests(unittest.IsolatedAsyncioTestCase):
                 gate._suffix_said = suffix_said
                 rest = gate.finish(result.answer)
                 assert rest.endswith(question) and rest.count(question) == 1, rest
+
+    async def test_a_missed_memory_search_does_not_disable_forgetting(self):
+        self.tool_data = {"search": {"scope": "all_memory", "matched": False, "match_count": 0}}
+        result = await self.turn(
+            "Forget that one",
+            calls(("memory", {"action": "search", "query": "tea"})),
+            calls(("memory", {"action": "read", "path": "notes.md"})),
+            calls(("memory", {"action": "read", "path": "notes.md"})),
+            calls(("memory", FORGET)),
+            says("I found the note."),
+        )
+        # The read finds the line the search missed; only its repeat is skipped.
+        assert [args["action"] for _, args in self.ran] == ["search", "read"]
+        assert "confirm or cancel before I" in result.answer
 
     # -- the rest of the request after the user's answer --------------------------------------
 

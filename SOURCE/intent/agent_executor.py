@@ -3519,7 +3519,7 @@ class AgentExecutor:
         self._bot_check_given_up_hosts: set[str] = set()
         self._bot_check_unresolved: bool = False
         self._memory_all_scope_no_match_queries: list[str] = []
-        self._memory_enumeration_blocked_after_no_match: bool = False
+        self._memory_broad_reads_after_no_match: set[tuple[str, str]] = set()
         self._stuck_tool_compaction_attempted: bool = False
         self._pending_stuck_tool_progress: dict[str, Any] | None = None
         self._last_model_name: str = "unknown"
@@ -5232,7 +5232,7 @@ class AgentExecutor:
         # Fix 3 + Fix 4: reset per-run counters/state for new task
         self._rejected_tools = set()
         self._memory_all_scope_no_match_queries = []
-        self._memory_enumeration_blocked_after_no_match = False
+        self._memory_broad_reads_after_no_match = set()
         self._consecutive_click_failures = 0
         self._irreversible_confirmed_action_classes = set()
         # Compatibility hook for older web_search counter code. The current
@@ -7069,6 +7069,14 @@ class AgentExecutor:
         broad_enumeration = action in _MEMORY_ENUMERATION_ACTIONS
         if not repeated_search and not broad_enumeration:
             return None
+        if broad_enumeration:
+            # A read finds what the search words missed ("forget that one"), so
+            # each one runs once and only its repeat is skipped. The tool stays
+            # usable: rejecting it here refused the delete that came next.
+            broad_read = (action, str(tool_args.get("path") or "").strip())
+            if broad_read not in self._memory_broad_reads_after_no_match:
+                self._memory_broad_reads_after_no_match.add(broad_read)
+                return None
 
         payload: dict[str, Any] = {
             "content": "",
@@ -7086,11 +7094,7 @@ class AgentExecutor:
         if query:
             payload["query"] = query
         if broad_enumeration:
-            payload["message"] = "Memory already returned no matches for this task; broad memory reads are skipped."
-            self._memory_enumeration_blocked_after_no_match = True
-            rejected_tools = getattr(self, "_rejected_tools", None)
-            if isinstance(rejected_tools, set):
-                rejected_tools.add("memory")
+            payload["message"] = "This same memory read already ran in this task; repeating it is skipped."
         else:
             payload["message"] = "Memory already returned no matches for this query in this task."
         return ToolResult(
