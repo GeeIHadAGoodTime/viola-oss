@@ -839,6 +839,7 @@ class ViolaBridge(QObject):
     # and that it cannot be used, so React goes back to its own iframe.
     nativeVideoMessage = Signal(str)
     nativeVideoFailed = Signal(str)
+    nativeVideoAdded = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -851,6 +852,7 @@ class ViolaBridge(QObject):
         if video is not None:
             video.message.connect(self.nativeVideoMessage)
             video.failed.connect(self.nativeVideoFailed)
+            video.added.connect(self.nativeVideoAdded)
 
     def _native_video(self):
         """The window's native video player, for calls from Viola's own page only."""

@@ -90,6 +90,7 @@ function makeBridge(answer = (callback) => callback(true)) {
     closeNativeVideo: vi.fn(),
     nativeVideoMessage: signal(),
     nativeVideoFailed: signal(),
+    nativeVideoAdded: signal(),
   };
 }
 

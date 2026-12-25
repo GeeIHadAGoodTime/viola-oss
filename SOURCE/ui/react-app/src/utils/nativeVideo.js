@@ -58,6 +58,8 @@ function askBridge() {
   try {
     bridge.nativeVideoMessage.connect(handleBridgeMessage);
     bridge.nativeVideoFailed.connect(failNativeVideo);
+    // WebView2 was missing and the shell has added it: the next video plays there.
+    bridge.nativeVideoAdded?.connect(() => setSupport('native'));
     bridge.nativeVideoAvailable((available) => setSupport(available === true ? 'native' : 'iframe'));
   } catch (err) {
     console.error('[NativeVideo] Could not ask the desktop shell:', err);
