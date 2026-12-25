@@ -432,6 +432,9 @@ class SchedulerService:
         # cause the next poll tick to re-fire the same due row before
         # ``record_execution`` advances ``next_run_at``.
         self._inflight_ids: set[int] = set()
+        # Runs that ended but could not be saved: id -> the due time that ran
+        # and what to save. The row still looks due; it is saved, not run again.
+        self._unsaved_runs: dict[int, tuple[str, dict[str, Any]]] = {}
         # The instant the last check's due query used, and the last query
         # instant that already earned an immediate re-check (see
         # ``_seconds_until_next_due``).
@@ -921,6 +924,11 @@ class SchedulerService:
         now_iso = now.isoformat()
         self._last_due_query_at = now
 
+        # A run can end while this query is in progress: the rows were read
+        # before it was recorded, so it looks due again, and its in-flight mark
+        # is gone by the time the rows are looked at. Such a row is left to the
+        # next check, which reads its new state.
+        running_before_query = frozenset(self._inflight_ids)
         due = await self._store.get_due_schedules_for_all_users_async(now_iso)
         if not due:
             return
@@ -937,11 +945,17 @@ class SchedulerService:
             # only advances ``next_run_at`` after ``record_execution``, so
             # without this guard a 60s sub-agent on a 30s poll cadence
             # would fire twice for the same due row.
-            if schedule.id in self._inflight_ids:
+            if schedule.id in self._inflight_ids or schedule.id in running_before_query:
                 logger.debug(
                     "Schedule id=%d skipped (already in-flight)",
                     schedule.id,
                 )
+                continue
+
+            # --- Already ran for this due time, but saving that failed ---
+            unsaved = getattr(self, "_unsaved_runs", {}).get(schedule.id)
+            if unsaved is not None and unsaved[0] == schedule.next_run_at:
+                await self._record_run(schedule, **unsaved[1])
                 continue
 
             # --- One-shot staleness: skip and record, never fire a day late ---
@@ -1198,6 +1212,20 @@ class SchedulerService:
 
     # ------------------------------------------------------------------ execution
 
+    async def _record_run(self, schedule: Schedule, **result: Any) -> None:
+        """Save how a run ended. If that fails, remember it, so the run is not repeated."""
+        try:
+            await self._store.record_execution_async(schedule.user_id, schedule.id, **result)
+        except Exception:
+            self._unsaved_runs[schedule.id] = (schedule.next_run_at, result)
+            logger.warning(
+                "Schedule %d ran, but that could not be saved; saving again at the next check",
+                schedule.id,
+                exc_info=True,
+            )
+        else:
+            self._unsaved_runs.pop(schedule.id, None)
+
     async def _execute_schedule(self, schedule: Schedule, *, stop_event: asyncio.Event | None = None) -> bool:
         """Execute a single schedule by spawning a sub-agent.
 
@@ -1228,9 +1256,8 @@ class SchedulerService:
                     schedule.id,
                     exc,
                 )
-                await self._store.record_execution_async(
-                    schedule.user_id,
-                    schedule.id,
+                await self._record_run(
+                    schedule,
                     status="error",
                     next_run_at=None,
                     error="Schedule could not run: the recurrence pattern is invalid.",
@@ -1247,9 +1274,8 @@ class SchedulerService:
                 # failure count, no retry. A one-shot has fired; a recurring
                 # schedule keeps its next occurrence.
                 logger.info("Schedule %d stopped by the user", schedule.id)
-                await self._store.record_execution_async(
-                    schedule.user_id,
-                    schedule.id,
+                await self._record_run(
+                    schedule,
                     status="stopped",
                     next_run_at=next_run_at,
                 )
@@ -1260,9 +1286,8 @@ class SchedulerService:
                 schedule.id,
                 elapsed,
             )
-            await self._store.record_execution_async(
-                schedule.user_id,
-                schedule.id,
+            await self._record_run(
+                schedule,
                 status="ok",
                 next_run_at=next_run_at,
             )
@@ -1273,9 +1298,8 @@ class SchedulerService:
                 schedule.id,
                 elapsed,
             )
-            await self._store.record_execution_async(
-                schedule.user_id,
-                schedule.id,
+            await self._record_run(
+                schedule,
                 status="timeout",
                 next_run_at=next_run_at,
                 error="Sub-agent execution timed out after %.0fs" % _SUBAGENT_TIMEOUT,
@@ -1288,9 +1312,8 @@ class SchedulerService:
                 elapsed,
                 exc,
             )
-            await self._store.record_execution_async(
-                schedule.user_id,
-                schedule.id,
+            await self._record_run(
+                schedule,
                 status="error",
                 next_run_at=next_run_at,
                 # Store generic user-facing message; technical details are in logs
