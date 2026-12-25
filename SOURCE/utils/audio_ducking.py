@@ -166,6 +166,21 @@ class AudioDucker:
                 return self._restore_target
             return None
 
+    def user_volume_to_save(self) -> int | None:
+        """Like ``user_volume``, but never waits for the lock.
+
+        The player saves its state from inside ``set_volume``, and this class
+        calls ``set_volume`` while holding the lock (``_on_timeout``): waiting
+        here would hang both for good. ``_original_volume`` is cleared only
+        after ``_restore_target`` is set, so reading them in this order never
+        misses the user's level.
+        """
+        original = self._original_volume
+        if original is not None:
+            return original
+        target, fade = self._restore_target, self._fade_thread
+        return target if fade is not None and fade.is_alive() else None
+
     def adopt_user_volume(self, level: int) -> int:
         """Take a volume the user just chose; return the level the player must go to now.
 
@@ -276,6 +291,7 @@ class AudioDucker:
                 applied = self._duck_applied
                 self._duck_applied = False
                 if not applied:
+                    self._original_volume = None  # left behind only by a duck that failed half-way
                     logger.debug("🔊 Un-duck: the duck was a no-op (nothing was playing)")
                     return
 
@@ -300,9 +316,9 @@ class AudioDucker:
                         daemon=True,
                         name="audio-duck-up",
                     )
+                    self._restore_target = self._original_volume
                     self._fade_thread.start()
 
-                    self._restore_target = self._original_volume
                     self._original_volume = None
                     self._active_duck_level = self.duck_level
             else:
@@ -550,6 +566,12 @@ def user_volume_while_ducked() -> int | None:
     """The user's chosen level while the global ducker holds the music down, else None."""
     ducker = _global_ducker
     return ducker.user_volume() if ducker is not None else None
+
+
+def user_volume_to_save() -> int | None:
+    """The user's level while the player is turned down or on its way back, else None. Never waits."""
+    ducker = _global_ducker
+    return ducker.user_volume_to_save() if ducker is not None else None
 
 
 def player_level_for_user_volume(level: int) -> int:

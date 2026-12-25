@@ -514,8 +514,14 @@ class PlayerStateService(StateService):
                         "title": getattr(target.now_playing, "title", None),
                     }
 
+        # While Viola speaks, the player sits at the lowered level. Saving that
+        # brought the music back at 20 or 30 after a quit in mid-sentence.
+        from utils.audio_ducking import user_volume_to_save
+
+        user_volume = user_volume_to_save()
+
         payload = {
-            "volume": target.volume,
+            "volume": target.volume if user_volume is None else user_volume,
             "queue": queue_payload,
             "now_playing": now_playing_payload,
             "is_playing": target.is_playing,
