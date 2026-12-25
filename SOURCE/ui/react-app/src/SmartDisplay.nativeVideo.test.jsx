@@ -351,6 +351,38 @@ describe('the native player never covers what belongs on top', () => {
   });
 });
 
+describe('error 5 in the page player when WebView2 is the reason', () => {
+  async function stopInIframe(problem) {
+    vi.useFakeTimers();
+    window.viola.nativeVideoAvailable = (callback) => callback(false);
+    if (problem !== undefined) window.viola.nativeVideoRuntimeProblem = (callback) => callback(problem);
+    await mount();
+    const post = vi.spyOn(iframe().contentWindow, 'postMessage');
+    await act(async () => {
+      window.dispatchEvent(new MessageEvent('message', {
+        origin: window.location.origin,
+        data: { type: 'yt_iframe_error', payload: { error: 5, fatal: false, videoId: VIDEO } },
+      }));
+      await vi.advanceTimersByTimeAsync(5100);
+    });
+    return post.mock.calls.map(([m]) => m).find((m) => m.command === 'showError')?.text;
+  }
+
+  it.each([
+    ['missing', /this PC is missing Microsoft Edge WebView2 Runtime\. Install it from/],
+    ['outdated', /WebView2 Runtime on this PC is too old\. Install the current version from/],
+  ])('says what is wrong and what to do when it is %s', async (problem, text) => {
+    expect(await stopInIframe(problem)).toMatch(text);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it.each([['another reason', ''], ['a shell that cannot say', undefined]])('does not blame WebView2 for %s', async (_name, problem) => {
+    expect(await stopInIframe(problem)).toBeUndefined();
+    expect(screen.queryByText(/WebView2/)).toBeNull();
+    expect(screen.getByText(/YouTube stopped this song\./)).toBeInTheDocument();
+  });
+});
+
 describe("YouTube's error 5 in the middle of a song", () => {
   const STOPPED = /YouTube stopped this song\./;
   const youtubeStates = () => sentTo('youtube_state').map((m) => m.payload.state);

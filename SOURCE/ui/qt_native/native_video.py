@@ -95,6 +95,14 @@ class NativeVideo(QObject):
                 logger.info("Native video player: %s", f"WebView2 {version}" if version else "not available")
         return self._available
 
+    def runtime_problem(self) -> str:
+        """``"missing"`` or ``"outdated"`` when Windows' WebView2 is why, else ``""``."""
+        if self.available():
+            return ""
+        from ui.qt_native.webview2_player import runtime_problem
+
+        return runtime_problem()
+
     def open(self, path: str) -> bool:
         """Load the player page. ``path`` must be Viola's own player page."""
         origin = self._origin()

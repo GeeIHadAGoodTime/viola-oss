@@ -115,6 +115,7 @@ import {
   askForNativeVideo,
   onNativeVideoMessage,
   useNativeVideoPlayer,
+  webView2ProblemMessage,
 } from './utils/nativeVideo';
 import {
   appendAssistantEntry,
@@ -527,7 +528,7 @@ const YouTubeEmbed = ({ videoId, iframeRef, isSpoke = false }) => {
     );
   }
 
-  const FILE_VERSION = 9;
+  const FILE_VERSION = 10;
   const cacheBust = (videoId.split('').reduce((acc, c) => ((acc << 5) - acc) + c.charCodeAt(0), 0) >>> 0) + FILE_VERSION;
   // The desktop hub runs inside Qt WebEngine, which honours a programmatic
   // unmuted playVideo(); a plain browser does NOT. On the cloud SPA an
@@ -2226,7 +2227,10 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
       // Ends the player page's own play retries too.
       sendToIframe('pause');
       if (wsSend) { wsSend({ action: 'youtube_state', payload: { state: 'PAUSED', position: iframePositionRef.current, duration: iframeDurationRef.current, video_id: videoId } }); }
-      addToast({ message: 'YouTube stopped this song. Press Play to try again, or Next to skip it.', level: 'error' });
+      addToast({
+        message: webView2ProblemMessage() || 'YouTube stopped this song. Press Play to try again, or Next to skip it.',
+        level: 'error',
+      });
     }, YOUTUBE_STOPPED_AFTER_MS);
   }, [sendToIframe, wsSend, addToast]);
 
@@ -3038,7 +3042,11 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
         // deliberately do not auto-skip, which is exactly why their stale
         // "now playing" would otherwise linger longest (#2757).
         reportPlaybackDidNotStart(errorVideoId || currentVideoId);
-        if (errorCode === 5) { watchForYouTubeStop(currentVideoId); }
+        if (errorCode === 5) {
+          const problem = webView2ProblemMessage();
+          if (problem) { sendToIframe('showError', { text: problem }); }
+          watchForYouTubeStop(currentVideoId);
+        }
         if ([101, 150].includes(errorCode)) return;
         if (isFatal) {
           const now = Date.now();

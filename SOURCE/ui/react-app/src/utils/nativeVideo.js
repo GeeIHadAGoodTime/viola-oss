@@ -22,6 +22,8 @@ const COVER_CHECK_ROWS = 8;
 // session. A "yes" that comes after the timeout moves 'iframe' to 'native'.
 let support = 'unasked';
 let answerTimer = null;
+// 'missing' | 'outdated' when Windows' WebView2 is why there is no native player.
+let runtimeProblem = '';
 const supportListeners = new Set();
 const messageListeners = new Set();
 
@@ -58,7 +60,10 @@ function askBridge() {
   try {
     bridge.nativeVideoMessage.connect(handleBridgeMessage);
     bridge.nativeVideoFailed.connect(failNativeVideo);
-    bridge.nativeVideoAvailable((available) => setSupport(available === true ? 'native' : 'iframe'));
+    bridge.nativeVideoAvailable((available) => {
+      setSupport(available === true ? 'native' : 'iframe');
+      if (available !== true) bridge.nativeVideoRuntimeProblem?.((problem) => { runtimeProblem = problem; });
+    });
   } catch (err) {
     console.error('[NativeVideo] Could not ask the desktop shell:', err);
     setSupport('iframe');
@@ -73,6 +78,18 @@ export function askForNativeVideo() {
   // The real bridge replaces a placeholder shortly after the page loads.
   if (window.viola.__pending) window.addEventListener('viola-bridge-ready', askBridge, { once: true });
   else askBridge();
+}
+
+/** What to tell the user when YouTube stops because of this PC's WebView2, or ''. */
+export function webView2ProblemMessage() {
+  const fix = 'Install it from developer.microsoft.com/microsoft-edge/webview2, then restart Viola.';
+  if (runtimeProblem === 'missing') {
+    return `YouTube cannot play here: this PC is missing Microsoft Edge WebView2 Runtime. ${fix}`;
+  }
+  if (runtimeProblem === 'outdated') {
+    return `YouTube cannot play here: Microsoft Edge WebView2 Runtime on this PC is too old. ${fix.replace('Install it', 'Install the current version')}`;
+  }
+  return '';
 }
 
 /** Every message the native player page posts, already parsed. */
@@ -172,4 +189,5 @@ export function resetNativeVideoForTest() {
   clearTimeout(answerTimer);
   window.removeEventListener('viola-bridge-ready', askBridge);
   support = 'unasked';
+  runtimeProblem = '';
 }

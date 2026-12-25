@@ -878,6 +878,12 @@ class ViolaBridge(QObject):
         video = self._native_video()
         return video is not None and video.available()
 
+    @Slot(result=str)
+    def nativeVideoRuntimeProblem(self) -> str:
+        """``missing`` or ``outdated`` when this PC's WebView2 is why it cannot, else empty."""
+        video = self._native_video()
+        return "" if video is None else video.runtime_problem()
+
     @Slot(str, result=bool)
     def openNativeVideo(self, path: str) -> bool:
         """Load Viola's player page (``/static/webviews/youtube_iframe_v3.html?...``)."""

@@ -40,6 +40,7 @@ _CREATE_TIMEOUT_MS = 15_000
 _S_OK = 0
 _E_NOINTERFACE = 0x80004002
 _E_POINTER = 0x80004003
+_NOT_INSTALLED = 0x80070002  # ERROR_FILE_NOT_FOUND from the version query
 
 _IID_IUNKNOWN = "{00000000-0000-0000-C000-000000000046}"
 _IID_OPTIONS = "{2FDE08A8-1E9A-4766-8C05-95A9CEB9D1C5}"
@@ -302,30 +303,46 @@ def _version_tuple(text: str) -> tuple[int, ...]:
     return tuple(parts)
 
 
-def runtime_version() -> str | None:
-    """The installed WebView2 runtime's version, or None when it cannot be used."""
+def _runtime_status() -> tuple[str | None, str]:
+    """``(version, "")`` when the player can run here, else ``(None, problem)``.
+
+    The problem is ``"missing"`` or ``"outdated"`` when that is what Windows
+    says about the WebView2 runtime, and ``""`` for every other reason: the
+    user is only told to install something when that is what is wrong.
+    """
     if sys.platform != "win32":
-        return None
+        return None, ""
     path = loader_path()
     if not path.is_file():
         logger.info("WebView2 loader is not present; using the built-in player")
-        return None
+        return None, ""
     try:
         out = ctypes.c_void_p()
         query = ctypes.WinDLL(str(path)).GetAvailableCoreWebView2BrowserVersionString
         query.argtypes = [ctypes.c_wchar_p, ctypes.c_void_p]
         query.restype = ctypes.c_uint32
-        if query(None, ctypes.addressof(out)) != _S_OK:
-            logger.info("No WebView2 runtime on this PC; using the built-in player")
-            return None
+        result = query(None, ctypes.addressof(out))
+        if result != _S_OK:
+            logger.info("No WebView2 runtime on this PC (0x%08X); using the built-in player", result)
+            return None, "missing" if result == _NOT_INSTALLED else ""
         version = _take_string(out)
     except (AttributeError, OSError):
         logger.warning("WebView2 runtime check failed; using the built-in player", exc_info=True)
-        return None
+        return None, ""
     if _version_tuple(version) < _version_tuple(_MIN_RUNTIME):
         logger.info("WebView2 runtime %s is too old; using the built-in player", version)
-        return None
-    return version
+        return None, "outdated" if version else "missing"
+    return version, ""
+
+
+def runtime_version() -> str | None:
+    """The installed WebView2 runtime's version, or None when it cannot be used."""
+    return _runtime_status()[0]
+
+
+def runtime_problem() -> str:
+    """``"missing"`` or ``"outdated"`` when the WebView2 runtime is, else ``""``."""
+    return _runtime_status()[1]
 
 
 class WebView2Player(QObject):
