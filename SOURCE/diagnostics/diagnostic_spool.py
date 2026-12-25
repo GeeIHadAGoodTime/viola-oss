@@ -136,16 +136,13 @@ def _pid_alive(pid: int) -> bool:
     """Best-effort liveness. Errs toward ALIVE, which only delays recovery."""
     if pid <= 0:
         return False
-    if os.name == "nt":
-        # No signal-0 equivalent worth the risk here; let the age rule decide.
-        return True
     try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except (OSError, ValueError, OverflowError):
+        import psutil
+
+        # Not os.kill(pid, 0): on Windows signal 0 is Ctrl+C, not a question.
+        return bool(psutil.pid_exists(pid))
+    except Exception:  # noqa: BLE001, RUF100 - unknown counts as alive; the age rule still decides
         return True
-    return True
 
 
 def enqueue(payload: dict[str, Any]) -> bool:
