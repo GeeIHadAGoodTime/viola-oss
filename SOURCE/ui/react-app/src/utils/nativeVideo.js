@@ -22,7 +22,7 @@ const COVER_CHECK_ROWS = 8;
 // session. A "yes" that comes after the timeout moves 'iframe' to 'native'.
 let support = 'unasked';
 let answerTimer = null;
-// 'missing' | 'outdated' when Windows' WebView2 is why there is no native player.
+// 'missing' | 'outdated' | 'installing' when Windows' WebView2 is why there is no native player.
 let runtimeProblem = '';
 const supportListeners = new Set();
 const messageListeners = new Set();
@@ -82,8 +82,20 @@ export function askForNativeVideo() {
   else askBridge();
 }
 
+/** Ask the shell again: Viola may be adding WebView2, or have failed to, since the page opened. */
+export function refreshWebView2Problem(onAnswer) {
+  window.viola?.nativeVideoRuntimeProblem?.((problem) => {
+    runtimeProblem = problem;
+    onAnswer?.();
+  });
+}
+
 /** What to tell the user when YouTube stops because of this PC's WebView2, or ''. */
 export function webView2ProblemMessage() {
+  // "Another song": the one on screen keeps the player it started with.
+  if (runtimeProblem === 'installing') {
+    return 'YouTube stopped: Viola is adding a Microsoft component that music needs. Try another song in a minute.';
+  }
   const fix = 'Install it from developer.microsoft.com/microsoft-edge/webview2, then restart Viola.';
   if (runtimeProblem === 'missing') {
     return `YouTube cannot play here: this PC is missing Microsoft Edge WebView2 Runtime. ${fix}`;

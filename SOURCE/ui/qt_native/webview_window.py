@@ -882,7 +882,7 @@ class ViolaBridge(QObject):
 
     @Slot(result=str)
     def nativeVideoRuntimeProblem(self) -> str:
-        """``missing`` or ``outdated`` when this PC's WebView2 is why it cannot, else empty."""
+        """``missing``, ``outdated`` or ``installing`` when WebView2 is why it cannot, else empty."""
         video = self._native_video()
         return "" if video is None else video.runtime_problem()
 

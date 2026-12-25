@@ -51,6 +51,27 @@ class RuntimeProblemTests(unittest.TestCase):
         with patch.object(webview2_player, "runtime_problem", lambda: "missing"):
             self.assertEqual(native_video.NativeVideo.runtime_problem(player), "missing")
 
+    def test_it_says_when_viola_is_adding_the_runtime(self):
+        from ui.qt_native import native_video, webview2_player
+
+        player = SimpleNamespace(available=lambda: False)
+
+        def answer(problem: str, installer) -> str:
+            with (
+                patch.object(webview2_player, "runtime_problem", lambda: problem),
+                patch.dict(sys.modules, {"ui.qt_native.webview2_install": installer}),
+                patch.dict(vars(sys.modules["ui.qt_native"])),
+            ):
+                # An import takes the package's attribute before sys.modules.
+                vars(sys.modules["ui.qt_native"]).pop("webview2_install", None)
+                return native_video.NativeVideo.runtime_problem(player)
+
+        for state, expected in (("installing", "installing"), ("failed", "missing"), ("idle", "missing")):
+            with self.subTest(state=state):
+                self.assertEqual(answer("missing", SimpleNamespace(state=lambda state=state: state)), expected)
+        self.assertEqual(answer("", SimpleNamespace(state=lambda: "installing")), "")
+        self.assertEqual(answer("missing", None), "missing", "without the installer the user has to do it")
+
 
 if __name__ == "__main__":
     unittest.main()

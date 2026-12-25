@@ -114,6 +114,7 @@ import {
   NativeVideoCoveredContext,
   askForNativeVideo,
   onNativeVideoMessage,
+  refreshWebView2Problem,
   useNativeVideoPlayer,
   webView2ProblemMessage,
 } from './utils/nativeVideo';
@@ -3043,8 +3044,10 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
         // "now playing" would otherwise linger longest (#2757).
         reportPlaybackDidNotStart(errorVideoId || currentVideoId);
         if (errorCode === 5) {
-          const problem = webView2ProblemMessage();
-          if (problem) { sendToIframe('showError', { text: problem }); }
+          refreshWebView2Problem(() => {
+            const problem = webView2ProblemMessage();
+            if (problem) { sendToIframe('showError', { text: problem }); }
+          });
           watchForYouTubeStop(currentVideoId);
         }
         if ([101, 150].includes(errorCode)) return;
@@ -3101,7 +3104,7 @@ function PrincipalSmartDisplay({ isSpoke = false, micStream = null, room = null,
   useEffect(() => {
     const started = isPlaying && !wasPlayingRef.current;
     wasPlayingRef.current = isPlaying;
-    if (started && youtubeStoppedRef.current) { watchForYouTubeStop(playerState?.now_playing?.video_id); }
+    if (started && youtubeStoppedRef.current) { refreshWebView2Problem(); watchForYouTubeStop(playerState?.now_playing?.video_id); }
   }, [isPlaying, playerState?.now_playing?.video_id, watchForYouTubeStop]);
 
   // A new play request for the video that is ALREADY loaded. The embed is
