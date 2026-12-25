@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "339c1affb3e3fbfe25cf9740343e988f39c93e33",
-  "sha256": "85338b01a926338d2fba2c7f289118245ecacac4c5f31c6f44debfd139dcffa6",
+  "revision": "75b839ea224589ebcfc7a2d4bfa2ccfdda3346d4",
+  "sha256": "1847557affce42fd0c2ce03b6ffe66b5f68139b434e5bd78892d9682e412dec5",
   "files": [
     {
       "path": ".env.example",
@@ -3290,8 +3290,8 @@
     },
     {
       "path": "music/runtime/state_service.py",
-      "sha256": "f0316b4494009f86c669fbf11a9132d899f111257dfecc1586d952e6d79ebb77",
-      "bytes": 22909
+      "sha256": "bbc0a7422142bb126c7342816d14e3da90e1b905042f63169f9ec10e26723d84",
+      "bytes": 23210
     },
     {
       "path": "music/runtime/telemetry_service.py",
@@ -13320,8 +13320,8 @@
     },
     {
       "path": "utils/audio_ducking.py",
-      "sha256": "cd9b50a2d66188b9ada589a6863f861386b09314a873b3967b4ec17d54da2985",
-      "bytes": 25057
+      "sha256": "aa81db6a58e3e8195272e5f2ad1cb250fc45bd156eca274a3dddf79ae1f620df",
+      "bytes": 26110
     },
     {
       "path": "utils/audio_preprocessing.py",
