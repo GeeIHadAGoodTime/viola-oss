@@ -14,6 +14,7 @@ from typing import Any
 
 from core.constants import PLUGIN_BUILTIN_DIR, PLUGIN_CONFIG_FILENAME, PLUGIN_USER_DIR
 from core.logging_config import get_logger
+from core.platform import get_data_dir
 
 from .manifest import PluginManifest
 
@@ -29,12 +30,21 @@ except ImportError:
     _YAML_AVAILABLE = False
 
 
+def default_plugin_dirs() -> tuple[Path, Path]:
+    """The shipped plugins (next to this file) and the user's own (in the data folder).
+
+    Never relative to the current folder: the installed app starts in one it may
+    not write to, or in the install folder, which an update replaces.
+    """
+    return Path(__file__).resolve().parents[1] / PLUGIN_BUILTIN_DIR, get_data_dir() / PLUGIN_USER_DIR
+
+
 class PluginConfigManager:
     """Manage per-plugin configuration (load, save, validate)."""
 
     def __init__(self, plugin_base_dirs: list[Path] | None = None):
         if plugin_base_dirs is None:
-            plugin_base_dirs = [Path("plugins/builtin"), Path("plugins/user")]
+            plugin_base_dirs = list(default_plugin_dirs())
         self._base_dirs = plugin_base_dirs
 
     def _find_plugin_dir(self, plugin_name: str) -> Path | None:
@@ -221,7 +231,7 @@ def load_plugin_settings_defaults(
     allowed_keys: set[str] | frozenset[str] | None = None,
 ) -> dict[str, Any]:
     """Load allowlisted plugin default settings from settings.json and plugin.json."""
-    base_dirs = plugin_base_dirs or [Path(PLUGIN_BUILTIN_DIR), Path(PLUGIN_USER_DIR)]
+    base_dirs = plugin_base_dirs or list(default_plugin_dirs())
     merged: dict[str, Any] = {}
     for base_dir in base_dirs:
         if not base_dir.is_dir():

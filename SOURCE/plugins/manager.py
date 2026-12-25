@@ -15,11 +15,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from core.constants import PLUGIN_BUILTIN_DIR, PLUGIN_USER_DIR
 from core.logging_config import get_logger
 
 from .api import PluginContext, ThirdPartyPlugin
-from .config_manager import PluginConfigManager
+from .config_manager import PluginConfigManager, default_plugin_dirs
 from .errors import (
     DEPENDENCY_UNSATISFIED,
     LOAD_ERROR,
@@ -102,15 +101,17 @@ class PluginManager:
         builtin_dir: Path | None = None,
         tts_callback: Callable[[str], None] | None = None,
     ):
+        default_builtin_dir, default_user_dir = default_plugin_dirs()
         if user_dir is None:
-            user_dir = Path(PLUGIN_USER_DIR)
+            user_dir = default_user_dir
         if builtin_dir is None:
-            builtin_dir = Path(PLUGIN_BUILTIN_DIR)
+            builtin_dir = default_builtin_dir  # part of the app: read, never created
+        else:
+            builtin_dir.mkdir(parents=True, exist_ok=True)
 
         self.user_dir = user_dir
         self.builtin_dir = builtin_dir
         self.user_dir.mkdir(parents=True, exist_ok=True)
-        self.builtin_dir.mkdir(parents=True, exist_ok=True)
         self._tts_callback = tts_callback
 
         # Legacy compat: keep plugin_dir pointing to user_dir
@@ -640,7 +641,7 @@ class PluginManager:
             kind="marketplace-not-implemented",
             message=(
                 "Remote plugin installation is not yet implemented. "
-                "Place the plugin at plugins/user/%s/ manually." % name
+                "Place the plugin at %s manually." % (self.user_dir / name)
             ),
             plugin_name=name,
             details={"repo_url": repo_url, "requested_scope": scope or SCOPE_USER},
