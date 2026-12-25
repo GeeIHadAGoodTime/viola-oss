@@ -533,10 +533,33 @@ def _child_success_result(answer: str, child_result: AgentResult | None = None) 
     )
 
 
+_CHILD_FAILURE_REPORT_CHARS = 1500
+
+
+class ChildAgentFailedError(RuntimeError):
+    """A helper that failed. Its message can be logged; ``report`` is for the model only."""
+
+    def __init__(self, message: str, report: str = "") -> None:
+        super().__init__(message)
+        self.report = report
+
+
+def _child_failure_report(child_result: AgentResult) -> str:
+    """What a failed helper said went wrong, or ``""`` when it said nothing."""
+    answer = str(child_result.answer or "").strip()
+    parts = [answer] if answer and answer != _AGENT_FINAL_ANSWER_FALLBACK_SENTINEL else []
+    diagnostic = child_result.params.get("outcome_diagnostic") if isinstance(child_result.params, dict) else None
+    reason = str(diagnostic.get("reason") or "").strip() if isinstance(diagnostic, dict) else ""
+    if reason:
+        parts.append("Recorded reason: %s" % reason)
+    return "\n".join(parts)[:_CHILD_FAILURE_REPORT_CHARS]
+
+
 def _child_answer_text(result: ToolResult | str) -> str:
     if isinstance(result, ToolResult):
         if not result.ok:
-            raise RuntimeError(result.error or "Child agent failed.")
+            report = str(result.data.get("report") or "") if isinstance(result.data, dict) else ""
+            raise ChildAgentFailedError(result.error or "Child agent failed.", report)
         data = result.data
         if isinstance(data, dict):
             for key in ("answer", "final_text"):
@@ -3519,7 +3542,7 @@ class AgentExecutor:
         self._bot_check_given_up_hosts: set[str] = set()
         self._bot_check_unresolved: bool = False
         self._memory_all_scope_no_match_queries: list[str] = []
-        self._memory_enumeration_blocked_after_no_match: bool = False
+        self._memory_broad_reads_after_no_match: set[tuple[str, str]] = set()
         self._stuck_tool_compaction_attempted: bool = False
         self._pending_stuck_tool_progress: dict[str, Any] | None = None
         self._last_model_name: str = "unknown"
@@ -5232,7 +5255,7 @@ class AgentExecutor:
         # Fix 3 + Fix 4: reset per-run counters/state for new task
         self._rejected_tools = set()
         self._memory_all_scope_no_match_queries = []
-        self._memory_enumeration_blocked_after_no_match = False
+        self._memory_broad_reads_after_no_match = set()
         self._consecutive_click_failures = 0
         self._irreversible_confirmed_action_classes = set()
         # Compatibility hook for older web_search counter code. The current
@@ -7069,6 +7092,14 @@ class AgentExecutor:
         broad_enumeration = action in _MEMORY_ENUMERATION_ACTIONS
         if not repeated_search and not broad_enumeration:
             return None
+        if broad_enumeration:
+            # A read finds what the search words missed ("forget that one"), so
+            # each one runs once and only its repeat is skipped. The tool stays
+            # usable: rejecting it here refused the delete that came next.
+            broad_read = (action, str(tool_args.get("path") or "").strip())
+            if broad_read not in self._memory_broad_reads_after_no_match:
+                self._memory_broad_reads_after_no_match.add(broad_read)
+                return None
 
         payload: dict[str, Any] = {
             "content": "",
@@ -7086,11 +7117,7 @@ class AgentExecutor:
         if query:
             payload["query"] = query
         if broad_enumeration:
-            payload["message"] = "Memory already returned no matches for this task; broad memory reads are skipped."
-            self._memory_enumeration_blocked_after_no_match = True
-            rejected_tools = getattr(self, "_rejected_tools", None)
-            if isinstance(rejected_tools, set):
-                rejected_tools.add("memory")
+            payload["message"] = "This same memory read already ran in this task; repeating it is skipped."
         else:
             payload["message"] = "Memory already returned no matches for this query in this task."
         return ToolResult(
@@ -8610,7 +8637,7 @@ class AgentExecutor:
                     restored_messages_include_user_text=True,
                 )
             if not child_result.ok:
-                child_error = str(child_result.error or child_result.answer or "Child agent failed.").strip()
+                child_error = str(child_result.error or "the helper gave no reason").strip()
                 try:
                     subagent_lifecycle.update_status(child_agent_id, "failed", user_id=self._get_effective_user_id())
                 except (RuntimeError, TypeError, ValueError):
@@ -8626,8 +8653,11 @@ class AgentExecutor:
                         error_category="SUBAGENT_PROVIDER_UNSUPPORTED",
                         retryable=False,
                     )
+                report = _child_failure_report(child_result)
                 return ToolResult(
                     ok=False,
+                    # The error is logged, so the helper's own words go in data.
+                    data={"report": report} if report else None,
                     error="Subtask failed: %s" % child_error[:200],
                     error_category="SUBAGENT_FAILED",
                     retryable=False,
@@ -10208,7 +10238,8 @@ class AgentExecutor:
                     raise
 
                 except Exception as exc:
-                    finalize_stream(stream_id, error=True, message=str(exc))
+                    failure = getattr(exc, "report", "") or str(exc)
+                    finalize_stream(stream_id, error=True, message=failure)
                     try:
                         dispatch_lifecycle(
                             "SubagentStop",
@@ -10221,7 +10252,7 @@ class AgentExecutor:
                         subagent_type=effective_subagent_type,
                         status="failed",
                         elapsed_ms=int((time.monotonic() - started_at) * 1000),
-                        error=str(exc),
+                        error=failure,
                     )
                     raise
 
@@ -12462,6 +12493,30 @@ class AgentExecutor:
 
         self._update_overlay_status(progress)
         return progress
+
+    async def _broadcast_status_text(self, text: str, step_number: int) -> None:
+        """Show a status line that belongs to no tool (no trace row, no tool event)."""
+        try:
+            from ui.websocket.event_hub import get_event_hub
+
+            hub = get_event_hub()
+            if hub is not None:
+                await hub.broadcast(
+                    "agent_progress",
+                    {
+                        "tool_name": "",
+                        "step_number": step_number,
+                        "status": "working",
+                        "duration_ms": 0,
+                        "progress": text,
+                        "message": text,
+                    },
+                    user_id=self._get_effective_user_id(),
+                    force=True,
+                )
+        except Exception as exc:  # noqa: BLE001, RUF100 - a status line never breaks the turn
+            logger.debug("Status text broadcast failed: %s", exc)
+        self._update_overlay_status(text)
 
     async def _broadcast_agent_step(
         self,

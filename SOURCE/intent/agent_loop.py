@@ -23,6 +23,7 @@ from core.logging_config import get_logger
 from diagnostics import latency_spans
 from intent.active_task import (
     ActiveTask,
+    PausedRequest,
     add_turn_reminder,
     answer_from_helper_results,
     final_answer_is_off_task,
@@ -78,7 +79,7 @@ from services.conversation.context_frames import (
 )
 from services.conversation.frame_rendering import render_for_anthropic
 from services.conversation.message_invariants import SYNTHETIC_TOOL_RESULT_CONTENT
-from services.llm.operator_diagnostics import user_message_for_operator_diagnostic
+from services.llm.operator_diagnostics import classify_llm_operator_error, user_message_for_operator_diagnostic
 from services.llm.prompts import build_provider_prompt_bundle
 
 logger = get_logger(__name__)
@@ -453,10 +454,118 @@ def _active_task_for_run(
         checkpoint_request=recorded if isinstance(recorded, str) else "",
         checkpoint_description=description if isinstance(description, str) else "",
     )
+    if not restored:
+        active_task.paused = _paused_request_for_run(executor)
     executor._active_task = active_task
     if isinstance(context, dict) and active_task.request:
         context["active_request"] = active_task.request
     return active_task
+
+
+@dataclasses.dataclass(frozen=True)
+class _WaitingQuestion:
+    """A confirmation this run asked for while other parts of the request go on."""
+
+    question: str
+    params: dict[str, Any]
+    tool: str
+    args: Any
+    # The model turn that asked. Calls after it in the same reply were written
+    # before the model knew the action had to wait.
+    iteration: int
+
+
+_WAITING_ACTION_MESSAGE = (
+    "This action has not happened: it waits for the user's yes or no. The question is added to the end of your "
+    "final answer automatically, so do not ask it yourself and do not say the action is done. Now finish the "
+    "other parts of the user's message that do not depend on it, without changing anything it acts on. Then "
+    "give your final answer about those parts, and name any part that has to wait."
+)
+_HELD_AFTER_QUESTION = (
+    "Not run: an action before it in the same reply waits for the user's yes or no. If this call does not depend "
+    "on that action, make it again now. If it does, leave it; you continue it after the user answers."
+)
+_HELD_SECOND_QUESTION = (
+    "Not run, and the user was not asked about it: another question is already waiting for their yes or no, and "
+    "only one is asked at a time. You continue with this after they answer that one."
+)
+_REST_NOT_FINISHED = "I couldn't finish the rest of your request just now."
+
+
+def _held_back_result(message: str) -> ToolResult:
+    return ToolResult(ok=False, error=message, error_category="WAITING_FOR_USER", retryable=False)
+
+
+def _held_back_reason(executor: Any, waiting: _WaitingQuestion, tool: str, args: Any, iteration: int) -> str | None:
+    """Why this call cannot run while ``waiting`` is open, or None when it can."""
+
+    from intent.irreversible_actions import SMART_HOME_CONTROL_CLASS
+
+    if executor._irreversible_confirmation_class(tool, args) not in {None, SMART_HOME_CONTROL_CLASS}:
+        return _HELD_SECOND_QUESTION
+    if waiting.iteration == iteration and not executor._is_parallel_safe_tool_call(tool, args):
+        return _HELD_AFTER_QUESTION
+    return None
+
+
+def _turn_has_other_work(response: Any, all_tool_calls: list[dict[str, Any]], tools_called: list[str]) -> bool:
+    """True when ending the turn on one call's question would drop something.
+
+    That is another call in this reply, an earlier step of this turn, or text
+    the model wrote next to the call. ``tools_called`` ends with that call.
+    """
+
+    others = [str(call.get("tool") or "") for call in all_tool_calls]
+    if len([name for name in others if name not in _DISCOVERY_TOOL_NAMES]) > 1:
+        return True
+    if any(name not in _DISCOVERY_TOOL_NAMES for name in tools_called[:-1]):
+        return True
+    raw = response.get("_raw_content") if isinstance(response, dict) else None
+    blocks = raw.get("content") if isinstance(raw, dict) else raw
+    if isinstance(blocks, list):
+        # Provider SDK blocks are objects, rebuilt ones are dicts.
+        blocks = "".join(
+            str((block.get("text") if isinstance(block, dict) else getattr(block, "text", "")) or "")
+            for block in blocks
+        )
+    return bool(str(blocks or "").strip())
+
+
+def _ask_waiting_question(executor: Any, waiting: _WaitingQuestion) -> None:
+    """End the turn on the answer to the other parts, then the open question."""
+
+    answer = str(executor._final_answer or "").strip()
+    if not answer:
+        answer = _REST_NOT_FINISHED
+    executor._llm_error_occurred = False
+    _set_final_response(
+        executor,
+        "%s\n\n%s" % (answer, waiting.question),
+        continue_listening=True,
+        params=waiting.params,
+    )
+    executor._forced_tool_failure_error = "confirmation_required"
+    executor._forced_tool_failure_outcome = "tool_error"
+
+
+def _paused_request_for_run(executor: Any) -> PausedRequest | None:
+    """The request the user's message may be answering a question about."""
+
+    if _current_subagent_id(executor):
+        return None  # a helper shares the store; the open question is its parent's
+    lookup = getattr(getattr(executor, "_approval", None), "paused_request", None)
+    paused = lookup() if callable(lookup) else None
+    return paused if isinstance(paused, PausedRequest) else None
+
+
+def _keep_paused_request(executor: Any, active_task: ActiveTask, question: str, asked_since: float) -> None:
+    """Store this request with any question this run leaves open."""
+
+    if _current_subagent_id(executor):
+        return
+    attach = getattr(getattr(executor, "_approval", None), "attach_paused_request", None)
+    if callable(attach) and active_task.request:
+        attach(asked_since, active_task.paused_at(question))
 
 
 def _executor_hook_session_id(executor: AgentExecutor) -> str | None:
@@ -1808,6 +1917,10 @@ def _tool_allowed_by_executor(executor: AgentExecutor, tool_name: str) -> bool:
 
 # A model turn slower than this is logged with how long it took.
 _SLOW_MODEL_CALL_S = 20.0
+# One model call can use up a minute (60 s an attempt, then retries) and the
+# screen showed the same spinner all along. Only the message is timed here: the
+# call itself keeps running.
+_SHOW_WAITING_AFTER_S = 10.0
 
 
 async def run_agent_loop(
@@ -2580,6 +2693,8 @@ async def run_agent_loop(
     _insert_startup_hook_messages(startup_hook_messages)
     reconstruct_executor_content_replacement_state(executor, loop_messages)
 
+    _waiting_question: _WaitingQuestion | None = None
+    _llm_failure: dict[str, Any] | None = None
     _max_output_recovery_count = 0
     _pending_initial_response = _tool_call_to_response(initial_tool_call)
     _loop_sent_message_count = 0
@@ -3014,12 +3129,28 @@ async def run_agent_loop(
         """
         from services.llm.cost_circuit_breaker import call_waiting_out_per_minute_limit
 
+        waiting_shown = False
+
+        async def _show_waiting() -> None:
+            nonlocal waiting_shown
+            await asyncio.sleep(_SHOW_WAITING_AFTER_S)
+            waiting_shown = True
+            await executor._broadcast_status_text("Waiting for AI service", iterations)
+
         started = time.monotonic()
-        response = await call_waiting_out_per_minute_limit(
-            lambda: provider.route_command_native(**turn_kwargs),
-            cancelled=lambda: bool(getattr(executor, "_cancelled", False)),
-            label="agent task %s" % task_id,
-        )
+        # A helper's wait is not the user's: its parent goes on meanwhile.
+        notice = None if _current_subagent_id(executor) else asyncio.create_task(_show_waiting())
+        try:
+            response = await call_waiting_out_per_minute_limit(
+                lambda: provider.route_command_native(**turn_kwargs),
+                cancelled=lambda: bool(getattr(executor, "_cancelled", False)),
+                label="agent task %s" % task_id,
+            )
+        finally:
+            if notice is not None:
+                notice.cancel()
+        if waiting_shown:
+            await executor._broadcast_status_text("Working on it", iterations)
         # 1.0.5 build 10: "close the browser" spent 65 s in its first model
         # call while a background agent ran, and nothing in the log said so.
         elapsed = time.monotonic() - started
@@ -3907,6 +4038,7 @@ async def run_agent_loop(
                     )
                 else:
                     logger.exception("Agent turn %d failed: %s", iterations, exc)
+                _llm_failure = classify_llm_operator_error(exc)
                 executor._llm_error_occurred = True
                 outcome = "llm_error"
                 break
@@ -4338,6 +4470,22 @@ async def run_agent_loop(
                         tc_name,
                     )
                     continue
+
+                if _waiting_question is not None and _parallel_cached is None:
+                    _held_message = _held_back_reason(executor, _waiting_question, tc_name, tc_args, iterations)
+                    if _held_message is not None:
+                        if (tc_name, tc_args) != (_waiting_question.tool, _waiting_question.args):
+                            active_task.note_held_back(tc_name, tc_args)
+                        tool_results_content.append(
+                            {
+                                "type": "tool_result",
+                                "tool_use_id": tc_id,
+                                "content": _held_back_result(_held_message).to_llm_text(),
+                                "is_error": True,
+                            }
+                        )
+                        logger.info("Agent loop step %d: %s held back, a question is open", iterations, tc_name)
+                        continue
 
                 if _parallel_cached is not None:
                     tc_name = str(_parallel_cached["tool_name"])
@@ -4803,25 +4951,51 @@ async def run_agent_loop(
 
                 tool_result = _cap_tool_result_data(tool_result, MAX_TOOL_RESULT_CHARS)
                 result_text = tool_result.to_llm_text()
+                _awaits_user = False
 
                 if not tool_result.ok and (
                     str(tool_result.error_category or "").upper() == "CONFIRMATION_REQUIRED"
                     or tool_result.error == "confirmation_required"
                 ):
                     # Approval has not happened and the action was not executed.
-                    # End this turn before model prose can claim it succeeded;
-                    # the existing approval store binds the next user's turn.
+                    # The existing approval store binds the next user's turn.
                     from intent.approval import confirm_or_cancel_question
 
+                    _awaits_user = True
                     confirmation = tool_result.data if isinstance(tool_result.data, dict) else {}
-                    _set_final_response(
-                        executor,
-                        confirm_or_cancel_question(str(confirmation.get("action_description") or "")),
-                        continue_listening=True,
-                        params=dict(confirmation),
-                    )
-                    executor._forced_tool_failure_error = "confirmation_required"
-                    executor._forced_tool_failure_outcome = "tool_error"
+                    question = confirm_or_cancel_question(str(confirmation.get("action_description") or ""))
+                    if _waiting_question is not None:
+                        # Asked by the hub's own gate, so it was not held back above.
+                        withdraw = getattr(executor._approval, "withdraw_confirmation", None)
+                        if callable(withdraw):
+                            withdraw(str(confirmation.get("confirmation_id") or ""))
+                        active_task.note_held_back(tc_name, tc_args)
+                        tool_result = _held_back_result(_HELD_SECOND_QUESTION)
+                        result_text = tool_result.to_llm_text()
+                    elif _turn_has_other_work(response, all_tool_calls, tools_called):
+                        # Ending here dropped every other part of the user's
+                        # message without a word. The model answers those, and
+                        # the runtime puts the question after its answer, so
+                        # model prose still cannot claim the action happened.
+                        _waiting_question = _WaitingQuestion(
+                            question=question,
+                            params=dict(confirmation),
+                            tool=tc_name,
+                            args=copy.deepcopy(tc_args),
+                            iteration=iterations,
+                        )
+                        tool_result = dataclasses.replace(
+                            tool_result,
+                            data={
+                                "action": str(confirmation.get("action_description") or ""),
+                                "message": _WAITING_ACTION_MESSAGE,
+                            },
+                        )
+                        result_text = tool_result.to_llm_text()
+                    else:
+                        _set_final_response(executor, question, continue_listening=True, params=dict(confirmation))
+                        executor._forced_tool_failure_error = "confirmation_required"
+                        executor._forced_tool_failure_outcome = "tool_error"
 
                 _calendar_failure_message = _calendar_add_failure_user_message(tc_name, tc_args, tool_result)
                 if _calendar_failure_message is not None:
@@ -4837,13 +5011,14 @@ async def run_agent_loop(
                     executor._forced_tool_failure_error = tool_result.error or "calendar tool failed"
                     executor._forced_tool_failure_outcome = "tool_error"
 
-                active_task.note_step(
-                    tc_name,
-                    tc_args,
-                    ok=bool(tool_result.ok),
-                    note=str(_turn_reasoning if tool_result.ok else tool_result.error or ""),
-                    page_url=str(getattr(executor, "_last_page_url", "") or ""),
-                )
+                if not _awaits_user:
+                    active_task.note_step(
+                        tc_name,
+                        tc_args,
+                        ok=bool(tool_result.ok),
+                        note=str(_turn_reasoning if tool_result.ok else tool_result.error or ""),
+                        page_url=str(getattr(executor, "_last_page_url", "") or ""),
+                    )
                 if session_memory is not None:
                     try:
                         session_memory.update_after_tool(
@@ -5298,6 +5473,18 @@ async def run_agent_loop(
         final_answer = executor._final_answer or ""
         payment_gate = bool(getattr(executor, "_payment_gate_requested", False))
         signature_gate = bool(getattr(executor, "_signature_gate_requested", False))
+        if _waiting_question is not None and not payment_gate and not signature_gate:
+            if outcome == "llm_error" and not final_answer:
+                executor._final_answer = await _answer_from_helpers(executor, active_task)
+            outcome = "success"  # the open question sets the outcome below
+            _ask_waiting_question(executor, _waiting_question)
+            final_answer = executor._final_answer or ""
+        _keep_paused_request(
+            executor,
+            active_task,
+            _waiting_question.question if _waiting_question is not None else final_answer,
+            run_start_time,
+        )
         # The run ended with nothing to say (the model's last turn was empty).
         # 1.0.5 build 10: fifteen seek_from_end calls, an empty reply and
         # 168,594 tokens were logged ``outcome=success``. The user gets the
@@ -5309,6 +5496,7 @@ async def run_agent_loop(
                 user_text,
                 tools_called,
                 reason=("llm_error" if executor._llm_error_occurred else "empty_final"),
+                operator_diagnostic=_llm_failure,
             )
             _set_final_response(
                 executor,

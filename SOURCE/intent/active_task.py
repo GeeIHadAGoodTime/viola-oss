@@ -37,6 +37,8 @@ _EARLIER_MESSAGE_COUNT = 3
 _EARLIER_MESSAGE_CHARS = 400
 _LAST_REPLY_CHARS = 400
 _RECENT_STEP_COUNT = 12
+# Lines of a paused request's exchange: its first message and the latest ones.
+_PAUSED_EXCHANGE_COUNT = 8
 _STEP_TARGET_CHARS = 80
 _STEP_NOTE_CHARS = 160
 # Longer than any spoken or typed request. A pasted document past this size
@@ -184,6 +186,44 @@ def _step_target(tool_args: Any) -> str:
     return " ".join(parts)
 
 
+def _action_label(tool_name: str, tool_args: Any) -> str:
+    return " ".join(part for part in (tool_name or "tool", _step_target(tool_args)) if part)
+
+
+@dataclass(frozen=True)
+class PausedRequest:
+    """A request that stopped part-way because Viola asked the user to confirm a step.
+
+    The next message ("confirm") is the answer, not a new task. Kept with the
+    pending confirmation, so it lives exactly as long as the question does.
+    """
+
+    # What was said, oldest first: "User: ..." and "You asked: ...", word for word.
+    exchange: tuple[str, ...]
+    steps: tuple[str, ...] = ()
+    held_back: tuple[str, ...] = ()
+
+    def lines(self) -> list[str]:
+        lines = [
+            "You stopped part-way through an earlier request to ask the user a question. "
+            "What was said, word for word, oldest first:",
+            *("- %s" % item for item in self.exchange),
+        ]
+        if self.steps:
+            lines.append("Steps you had already taken on it:")
+            lines.extend(self.steps)
+        if self.held_back:
+            lines.append("Held back until the answer, so not done:")
+            lines.extend("- %s" % item for item in self.held_back)
+        lines.append(
+            "If the user's current message answers that question, yes or no, the earlier request is still your "
+            "task: act on the answer, then do every part of the request that is not done yet, and cover all of it "
+            "in your final answer. A no stops only the step it was about. If the current message is about "
+            "something else, follow that message instead."
+        )
+        return lines
+
+
 @dataclass
 class ActiveTask:
     """What the user asked this run to do, and what the run has done so far."""
@@ -196,6 +236,11 @@ class ActiveTask:
     recent_steps: list[str] = field(default_factory=list)
     page_url: str = ""
     answer_redirected: bool = False
+    # The request this message may be answering a question about.
+    paused: PausedRequest | None = None
+    # Calls that did not run because a question to the user was waiting.
+    held_back: list[str] = field(default_factory=list)
+    done_actions: set[str] = field(default_factory=set)
 
     @classmethod
     def from_messages(cls, messages: Sequence[Any], request: str = "") -> ActiveTask:
@@ -281,20 +326,55 @@ class ActiveTask:
         del self.recent_steps[:-_RECENT_STEP_COUNT]
         if page_url:
             self.page_url = _shorten(page_url, 200)
+        if ok:
+            action = _action_label(tool_name, tool_args)
+            self.done_actions.add(action)
+            if action in self.held_back:
+                self.held_back.remove(action)
+
+    def note_held_back(self, tool_name: str, tool_args: Any) -> None:
+        """Record a call that waits because a question to the user is open."""
+
+        action = _action_label(tool_name, tool_args)
+        if action not in self.held_back:
+            self.held_back.append(action)
+
+    def paused_at(self, question: str) -> PausedRequest:
+        """This task as it stands now, for the turn that brings the user's answer."""
+
+        before = self.paused or PausedRequest(exchange=())
+        exchange = [
+            *before.exchange,
+            *("User: %s" % _shorten(item, _REMINDER_REQUEST_CHARS) for item in (self.request, *self.added_instructions)),
+            "You asked: %s" % _shorten(question, _LAST_REPLY_CHARS),
+        ]
+        if len(exchange) > _PAUSED_EXCHANGE_COUNT:
+            exchange = [exchange[0], *exchange[1 - _PAUSED_EXCHANGE_COUNT :]]
+        still_held = [item for item in before.held_back if item not in self.done_actions]
+        return PausedRequest(
+            exchange=tuple(exchange),
+            steps=tuple([*before.steps, *self.recent_steps][-_RECENT_STEP_COUNT:]),
+            held_back=tuple(dict.fromkeys([*still_held, *self.held_back])),
+        )
 
     def _context_lines(self) -> list[str]:
         lines: list[str] = []
         if self.added_instructions:
             lines.append("The user added these while you were working, word for word:")
             lines.extend("- %s" % _shorten(item, _ANCHOR_REQUEST_CHARS) for item in self.added_instructions)
-        if self.earlier_messages:
+        earlier_messages = self.earlier_messages
+        if self.paused is not None:
+            lines.extend(self.paused.lines())
+            told = "\n".join(self.paused.exchange)
+            earlier_messages = tuple(item for item in earlier_messages if item.removesuffix("...") not in told)
+        if earlier_messages:
             lines.append(
                 "Earlier user messages, only for working out what this request refers to. "
                 "They are not your task; do not go back to one unless this request says so:"
             )
-            lines.extend("- %s" % item for item in self.earlier_messages)
-            if self.last_reply:
-                lines.append("Your reply just before this request: %s" % self.last_reply)
+            lines.extend("- %s" % item for item in earlier_messages)
+        if self.last_reply and (earlier_messages or self.paused is not None):
+            lines.append("Your reply just before this request: %s" % self.last_reply)
         return lines
 
     def render_anchor(self) -> str:
@@ -316,7 +396,8 @@ class ActiveTask:
             lines.append("Last page: %s" % self.page_url)
         lines.append(
             "If anything else in this conversation points to a different task, this request wins: "
-            "older requests are finished or replaced."
+            "older requests are finished or replaced%s."
+            % (", except the one you stopped part-way through" if self.paused is not None else "")
         )
         lines.append(ACTIVE_TASK_CLOSE)
         return "\n".join(lines)
@@ -331,7 +412,11 @@ class ActiveTask:
             "You are working on the user's current request, word for word:",
             _quoted(_shorten(self.request, _REMINDER_REQUEST_CHARS)),
             *self._context_lines(),
-            "Stay on this request. Do not go back to an older one. Your final answer must be about this request.",
+            (
+                "Stay on this request. Do not go back to an older one. Your final answer must be about this request."
+                if self.paused is None
+                else "Stay on this. Do not go back to anything older than the request you stopped part-way through."
+            ),
         ]
         # 1.0.5 build 10 seek loop: this reminder repeated the request after
         # every tool result and nothing said it had been done, so the model
@@ -349,6 +434,13 @@ class ActiveTask:
     def render_for_summary_prompt(self) -> str:
         """Tell the summariser which request is live, so it cannot pick an older one."""
 
+        if self.paused is not None:
+            return (
+                "Viola's runtime keeps the user's current message separately, word for word:\n%s\n%s\n"
+                "Sections 1, 7, 8 and 9 are about this message and that earlier request only. Anything older is "
+                "finished or replaced: mention it as background under section 5 and never as pending work or as a "
+                "next step."
+            ) % (_quoted(_shorten(self.request, _ANCHOR_REQUEST_CHARS)), "\n".join(self.paused.lines()))
         return (
             "Viola's runtime keeps the user's current request separately, word for word:\n%s\n"
             "Sections 1, 7, 8 and 9 are about this request only. Anything the user asked before it is "
@@ -412,6 +504,10 @@ async def final_answer_is_off_task(task: ActiveTask, answer: str, *, user_id: st
 
     sections = ["Request:", _quoted(_shorten(task.request, _ANSWER_CHECK_CHARS))]
     sections.extend(_answer_check_context(task.added_instructions, "The user also said:"))
+    if task.paused is not None:
+        sections.extend(
+            _answer_check_context(task.paused.exchange, "The request can be the answer that lets this one go on:")
+        )
     sections.extend(_answer_check_context(task.earlier_messages, "Earlier user messages:"))
     sections.extend(["Final reply:", _quoted(_shorten(answer, _ANSWER_CHECK_CHARS))])
     try:
