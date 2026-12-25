@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 import httpx
 
 from core.logging_config import get_logger
+from core.subprocess_utils import NO_WINDOW
 from utils.update_checker import NATIVE_SELF_UPDATE_APPLY_SUPPORTED, UPDATE_APPLY_BOUNDARY, check_for_update
 
 if TYPE_CHECKING:
@@ -274,6 +275,7 @@ def _read_authenticode_signature(target: Path) -> SignatureInfo:
         env={**os.environ, "VIOLA_SIG_TARGET": str(target)},
         text=True,
         timeout=30.0,
+        creationflags=NO_WINDOW,
     )
     try:
         payload = json.loads(completed.stdout)

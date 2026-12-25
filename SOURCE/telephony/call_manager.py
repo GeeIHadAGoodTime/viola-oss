@@ -42,6 +42,7 @@ import socket
 import sqlite3
 import threading
 import time
+import traceback
 import uuid
 import weakref
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
@@ -144,7 +145,6 @@ from telephony.voicemail_detection import PipecatVoicemailDetectionHandler  # no
 
 logger = get_logger(__name__)
 
-_TRANSCRIPT_LOG_PREVIEW_CHARS = 50
 _PHONE_NUMBER_LOG_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{6,}\d)(?!\d)")
 PHONE_TRANSCRIPT_DIR = get_data_dir() / "phone_transcripts"
 _KOKORO_MODEL_FILENAME = "kokoro-v1.0.onnx"
@@ -1863,12 +1863,43 @@ def _call_event_payload(record: Any, *, include_summary: bool = False) -> dict[s
     return payload
 
 
-def _log_text_preview(text: str) -> str:
-    """Return a short log-safe preview of transcript text."""
-    text = _mask_phone_numbers_in_text(text)
-    if len(text) <= _TRANSCRIPT_LOG_PREVIEW_CHARS:
-        return text
-    return "%s..." % text[:_TRANSCRIPT_LOG_PREVIEW_CHARS]
+def _without_quoted_content(text: str) -> str:
+    """Cut a Pipecat log line where it starts to quote content.
+
+    Pipecat writes what is said, heard and sent to the model into its lines, in
+    brackets or quotes: ``Generating TTS [...]``, ``Transcription: [...]``.
+    """
+    match = re.search(r"""[\[{'"]""", text)
+    return text if match is None else "%s(%d chars left out)" % (text[: match.start()], len(text) - match.start())
+
+
+# What may stay of a Pipecat problem line: the processor or frame it is about, exception
+# types, "file.py:line", the HTTP status and ids. None of these can be something a person said.
+_PIPECAT_PROBLEM_PARTS_RE = re.compile(
+    r"""\A\w+\#\d+ | \b[A-Z]\w*Frame\#\d+
+    | \b[A-Z]\w*(?:Error|Exception|Timeout)\b
+    | \b[\w-]+\.py:\d+\b
+    | \bError\ code:\ [1-5]\d\d\b
+    | \b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b
+    | \b(?:req|call|resp|msg|fc|item|sess|conv)_(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{8,}\b
+    | \bv3:[\w-]{16,}""",
+    re.VERBOSE,
+)
+
+
+def _pipecat_problem_summary(text: str, exception: Any = None) -> str:
+    """Describe a Pipecat warning or error without its free text.
+
+    Errors carry their text without quotes (``exception: {e}``), so there is no
+    mark where private words begin. The line's origin, logged next to this,
+    points at the exact message in Pipecat's source.
+    """
+    parts = _PIPECAT_PROBLEM_PARTS_RE.findall(text)
+    if exception is not None and exception.type is not None:
+        frames = traceback.extract_tb(exception.traceback)
+        place = " at %s:%s" % (Path(frames[-1].filename).name, frames[-1].lineno) if frames else ""
+        parts.append(exception.type.__name__ + place)
+    return " ".join([*parts, "(message of %d chars left out)" % len(text)])
 
 
 def _mask_phone_numbers_in_text(text: str) -> str:
@@ -3414,7 +3445,11 @@ def _install_pipecat_loguru_bridge() -> int | None:
             rec = message.record
             level = rec["level"].name
             origin = "%s:%s:%s" % (rec["name"], rec["function"], rec["line"])
-            text = _mask_phone_numbers_in_text(str(rec["message"]).rstrip())
+            text = str(rec["message"]).rstrip()
+            if level in ("WARNING", "ERROR", "CRITICAL"):
+                text = _pipecat_problem_summary(text, rec.get("exception"))
+            else:
+                text = _without_quoted_content(_mask_phone_numbers_in_text(text))
             if level in ("DEBUG", "TRACE"):
                 logger.debug("pipecat| %s - %s", origin, text)
             elif level == "WARNING":
@@ -3431,6 +3466,9 @@ def _install_pipecat_loguru_bridge() -> int | None:
             format="{message}",
             colorize=False,
         )
+        # loguru's own first handler prints every line, uncut, to stderr: the server's container log.
+        with suppress(ValueError):
+            loguru_logger.remove(0)
         _loguru_bridge_installed = True
         logger.info("Pipecat loguru -> Viola logger bridge installed")
         return _loguru_bridge_handler_id
@@ -5121,8 +5159,8 @@ class CallManager:
             # mt-ok: payment_confirmation_ctx carries user_id; executor is per-call
             asyncio.ensure_future(executor._run_payment_confirmation_wait(payment_confirmation_ctx))
             logger.info(
-                "Phone PAYMENT_GATE confirmation started from text-prefix detector: url=%s",
-                confirmation_url[:120],
+                "Phone PAYMENT_GATE confirmation started from text-prefix detector (link=%s)",
+                bool(confirmation_url),
             )
         except Exception:
             logger.exception("Phone PAYMENT_GATE text-prefix confirmation setup failed")
@@ -5515,11 +5553,11 @@ class CallManager:
             self._call_tasks[call_id] = call_task
 
             logger.info(
-                "Call %s initiated: %s → %s (task: %s)",
+                "Call %s initiated: %s → %s (task: %d chars)",
                 call_id,
                 _mask_phone_number(self.config.phone_number),
                 _mask_phone_number(cleaned),
-                _mask_phone_numbers_in_text(task[:80]),
+                len(task),
             )
             return record
         except Exception:
@@ -7707,16 +7745,16 @@ class CallManager:
                     if role == "assistant" and content:
                         transcript_collector.add_assistant(content)
                         logger.debug(
-                            "Call %s transcript [Viola]: %s",
+                            "Call %s transcript [Viola]: %d chars",
                             record.call_id,
-                            _log_text_preview(content),
+                            len(content),
                         )
                     elif role == "user" and content:
                         transcript_collector.add_user(content)
                         logger.debug(
-                            "Call %s transcript [Them]: %s",
+                            "Call %s transcript [Them]: %d chars",
                             record.call_id,
-                            _log_text_preview(content),
+                            len(content),
                         )
             else:
                 logger.warning(
@@ -8508,7 +8546,7 @@ class CallManager:
                 clean_text = text if text.endswith(" ") else "%s " % text
                 if clean_text.strip():
                     await self._handle_transcription(clean_text, True, self._settings.language)
-                    logger.debug("Transcription: [%s]", clean_text.strip())
+                    logger.debug("Transcription: %d chars", len(clean_text.strip()))
                     yield TranscriptionFrame(
                         clean_text,
                         self._user_id,

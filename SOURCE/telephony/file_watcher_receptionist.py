@@ -106,7 +106,7 @@ class TranscriptWriter(FrameProcessor if PIPECAT_AVAILABLE else object):  # type
             with self._output_path.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(record) + "\n")
                 f.flush()
-            logger.info("TranscriptWriter: turn %d <- %s", self._turn_idx, text[:120])
+            logger.info("TranscriptWriter: turn %d <- %d chars", self._turn_idx, len(text))
         except Exception:
             logger.exception("TranscriptWriter failed to persist turn")
 
@@ -195,7 +195,7 @@ class FileSpeechInjector(FrameProcessor if PIPECAT_AVAILABLE else object):  # ty
             return ""
 
     async def _speak_line(self, line: str) -> None:
-        logger.info("FileSpeechInjector: speaking: %s", line[:120])
+        logger.info("FileSpeechInjector: speaking %d chars", len(line))
         self._lines_spoken += 1
         try:
             await self.push_frame(TTSSpeakFrame(text=line))

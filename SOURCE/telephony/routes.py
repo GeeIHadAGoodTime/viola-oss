@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from auth.csrf import csrf_required
 from auth.dependencies import get_current_user_optional
 from auth.models import User
-from contracts.api_response import failure_response, success_response
+from contracts.api_response import describe_violation, failure_response, success_response
 from core.events.bus import get_event_bus
 from core.events.types import CallTranscriptDelta
 from core.logging_config import get_logger
@@ -53,6 +53,31 @@ logger = get_logger(__name__)
 # session). When phone_mode == "local" (BYOK desktop dialing through the user's
 # own Telnyx) the call data is local, so these routes read the local store with
 # no proxy.
+
+
+def _cloud_error_envelope(status_code: int, body: dict | list) -> dict:
+    """A cloud error in the envelope every desktop route answers with.
+
+    The cloud's handlers send that envelope themselves, but an error raised
+    before them (an expired sign-in, a paused subsystem, a rate limit) arrives
+    as FastAPI's ``{"detail": ...}``. Passed on as it is, the desktop's contract
+    check turned it into a 500 "Missing 'ok' key" and hid the real answer.
+    """
+    if describe_violation(body)[0]:
+        return dict(body)
+    detail = body.get("detail") if isinstance(body, dict) else None
+    if describe_violation(detail)[0]:
+        return dict(detail)
+    details: dict[str, object] = {"http_status": status_code}
+    code, message = "cloud_phone_error", "The cloud answered with HTTP %d." % status_code
+    if isinstance(detail, str) and detail:
+        message = detail
+    elif isinstance(detail, dict):
+        details.update(detail)
+        code, message = str(detail.get("code") or code), str(detail.get("message") or message)
+    if status_code == 401:
+        code = "auth_required"
+    return failure_response(code, message, details=details)
 
 
 async def _maybe_proxy_phone_to_cloud(
@@ -115,6 +140,8 @@ async def _maybe_proxy_phone_to_cloud(
             status_code=502,
         )
 
+    if status_code >= 400 and isinstance(body, (dict, list)):
+        body = _cloud_error_envelope(status_code, body)
     if isinstance(body, (dict, list)):
         return JSONResponse(body, status_code=status_code)
     return JSONResponse(

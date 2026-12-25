@@ -22,6 +22,11 @@ const COVER_CHECK_ROWS = 8;
 // session. A "yes" that comes after the timeout moves 'iframe' to 'native'.
 let support = 'unasked';
 let answerTimer = null;
+// 'missing' | 'outdated' | 'installing' when Windows' WebView2 is why there is no native player.
+let runtimeProblem = '';
+// The song YouTube stopped in the iframe and that goes on in the native player.
+let continuedVideo = null;
+const addedListeners = new Set();
 const supportListeners = new Set();
 const messageListeners = new Set();
 
@@ -58,7 +63,17 @@ function askBridge() {
   try {
     bridge.nativeVideoMessage.connect(handleBridgeMessage);
     bridge.nativeVideoFailed.connect(failNativeVideo);
-    bridge.nativeVideoAvailable((available) => setSupport(available === true ? 'native' : 'iframe'));
+    // WebView2 was missing and the shell has added it: the next video plays
+    // there, and so does a song that YouTube had stopped here.
+    bridge.nativeVideoAdded?.connect(() => {
+      runtimeProblem = '';
+      setSupport('native');
+      [...addedListeners].forEach((listener) => listener());
+    });
+    bridge.nativeVideoAvailable((available) => {
+      setSupport(available === true ? 'native' : 'iframe');
+      if (available !== true) bridge.nativeVideoRuntimeProblem?.((problem) => { runtimeProblem = problem; });
+    });
   } catch (err) {
     console.error('[NativeVideo] Could not ask the desktop shell:', err);
     setSupport('iframe');
@@ -73,6 +88,43 @@ export function askForNativeVideo() {
   // The real bridge replaces a placeholder shortly after the page loads.
   if (window.viola.__pending) window.addEventListener('viola-bridge-ready', askBridge, { once: true });
   else askBridge();
+}
+
+/** Ask the shell again: Viola may be adding WebView2, or have failed to, since the page opened. */
+export function refreshWebView2Problem(onAnswer) {
+  window.viola?.nativeVideoRuntimeProblem?.((problem) => {
+    runtimeProblem = problem;
+    onAnswer?.();
+  });
+}
+
+/** What to tell the user when YouTube stops because of this PC's WebView2, or ''. */
+export function webView2ProblemMessage() {
+  if (runtimeProblem === 'installing') {
+    return 'YouTube stopped: Viola is adding a Microsoft component that music needs. The song goes on when it is ready.';
+  }
+  const fix = 'Install it from developer.microsoft.com/microsoft-edge/webview2, then restart Viola.';
+  if (runtimeProblem === 'missing') {
+    return `YouTube cannot play here: this PC is missing Microsoft Edge WebView2 Runtime. ${fix}`;
+  }
+  if (runtimeProblem === 'outdated') {
+    return `YouTube cannot play here: Microsoft Edge WebView2 Runtime on this PC is too old. ${fix.replace('Install it', 'Install the current version')}`;
+  }
+  return '';
+}
+
+/** Called when the shell has added WebView2 while this page was open. */
+export function onNativeVideoAdded(listener) {
+  addedListeners.add(listener);
+  return () => addedListeners.delete(listener);
+}
+
+/** Move a song that YouTube stopped in the iframe to the native player. False when there is none. */
+export function continueInNativeVideo(videoId) {
+  if (support !== 'native' || !videoId) return false;
+  continuedVideo = videoId;
+  supportListeners.forEach((listener) => listener());
+  return true;
 }
 
 /** Every message the native player page posts, already parsed. */
@@ -95,12 +147,15 @@ function currentSupport() {
 /**
  * Which player one video embed uses: 'pending' (mount nothing yet), 'native'
  * or 'iframe'. An embed that got the iframe keeps it: swapping players in the
- * middle of a song would play it twice. The next video decides afresh.
+ * middle of a song would play it twice. Only a song that YouTube has stopped
+ * there moves over (continueInNativeVideo). The next video decides afresh.
  */
-export function useNativeVideoPlayer(enabled) {
+export function useNativeVideoPlayer(enabled, videoId) {
   const latest = useSyncExternalStore(subscribeSupport, currentSupport);
+  const continued = useSyncExternalStore(subscribeSupport, () => continuedVideo);
   const chosenRef = useRef('pending');
   if (!enabled) return 'iframe';
+  if (latest === 'native' && continued === videoId) chosenRef.current = 'native';
   if (chosenRef.current !== 'iframe') chosenRef.current = latest === 'failed' ? 'iframe' : latest;
   return chosenRef.current;
 }
@@ -172,4 +227,6 @@ export function resetNativeVideoForTest() {
   clearTimeout(answerTimer);
   window.removeEventListener('viola-bridge-ready', askBridge);
   support = 'unasked';
+  runtimeProblem = '';
+  continuedVideo = null;
 }

@@ -552,11 +552,19 @@ def _read_cached_geocode(cache_key: str) -> tuple[float, float] | object | None:
     return (lat, lon)
 
 
-def _write_cached_geocode(cache_key: str, coords: tuple[float, float] | None) -> None:
+def _write_cached_geocode(
+    cache_key: str,
+    coords: tuple[float, float] | None,
+    *,
+    place: str = "",
+    no_such_place: bool = False,
+) -> None:
     if coords is None:
         get_api_cache().set_public(
             cache_key,
-            {"found": False},
+            # A refused or broken lookup is remembered too, but only a search
+            # that ran and matched nothing says there is no such place.
+            {"found": False, "no_such_place": no_such_place},
             ttl_seconds=_GEOCODE_NEGATIVE_CACHE_TTL_SECONDS,
         )
         return
@@ -566,9 +574,36 @@ def _write_cached_geocode(cache_key: str, coords: tuple[float, float] | None) ->
             "found": True,
             "lat": coords[0],
             "lon": coords[1],
+            "place": place,
         },
         ttl_seconds=_GEOCODE_CACHE_TTL_SECONDS,
     )
+
+
+def _geocode_finding(city: str) -> Mapping[str, Any]:
+    """What the last place lookup for ``city`` found (see _write_cached_geocode)."""
+    cached = get_api_cache().get_public(_geocode_cache_key(city, "us" if _is_likely_us(city) else None))
+    return cached if isinstance(cached, Mapping) else {}
+
+
+def place_not_found(city: str) -> bool:
+    """True when the place search ran for ``city`` and knows no such place.
+
+    Reads the result ``fetch_weather`` left behind; it looks nothing up itself.
+    """
+    return _geocode_finding(city).get("no_such_place") is True
+
+
+def _name_place_used(weather: dict[str, Any], city: str) -> None:
+    """Say which place the forecast is really for."""
+    guessed = weather.pop("nearest_area", "")
+    if place_not_found(city):
+        # wttr.in answers some unknown names with another place's weather.
+        weather["place_not_found"] = True
+        weather["location"] = guessed or weather.get("location")
+    matched = guessed or _geocode_finding(city).get("place")
+    if matched:
+        weather["matched_place"] = matched
 
 
 def _get_nominatim_throttle_lock() -> asyncio.Lock:
@@ -639,6 +674,7 @@ async def _geocode_city(city: str, *, country_code: str | None = None) -> tuple[
             "q": city,
             "format": "json",
             "limit": "1",
+            "accept-language": "en",
         }
         if country_code:
             params["countrycodes"] = country_code
@@ -654,7 +690,7 @@ async def _geocode_city(city: str, *, country_code: str | None = None) -> tuple[
 
         if not results:
             log.debug("Nominatim: no results for %r", city)
-            _write_cached_geocode(cache_key, None)
+            _write_cached_geocode(cache_key, None, no_such_place=True)
             return None
 
         lat = float(results[0].get("lat", 0))
@@ -664,7 +700,7 @@ async def _geocode_city(city: str, *, country_code: str | None = None) -> tuple[
             return None
 
         coords = (lat, lon)
-        _write_cached_geocode(cache_key, coords)
+        _write_cached_geocode(cache_key, coords, place=str(results[0].get("display_name") or ""))
         return coords
     except Exception as exc:
         log.debug("Nominatim geocoding failed for %r: %s", city, exc)
@@ -1545,6 +1581,12 @@ async def _fetch_wttr(
         display_location = city.strip()
     else:
         display_location = data.get("nearest_area", [{}])[0].get("areaName", [{}])[0].get("value", "Local")
+    # wttr.in chose the place itself when it only got a name, so keep its choice.
+    nearest_area = None
+    if city and lat is None:
+        area = (data.get("nearest_area") or [{}])[0]
+        parts = [str((area.get(key) or [{}])[0].get("value") or "") for key in ("areaName", "region", "country")]
+        nearest_area = ", ".join(part for part in parts if part) or None
 
     feels_like_f = _round_value(current.get("FeelsLikeF"))
     humidity = _round_value(current.get("humidity"))
@@ -1706,6 +1748,7 @@ async def _fetch_wttr(
         "condition_code": classification["condition_code"],
         "is_daytime": classification["is_daytime"],
         "location": display_location,
+        "nearest_area": nearest_area,
         "updated": observation_timestamp.isoformat(),
         "source": "wttr.in",
         "provider": "wttr.in",
@@ -1786,10 +1829,16 @@ def _read_cached_weather(cache_key: str) -> dict[str, Any] | None:
     return dict(normalized)
 
 
-def _cache_weather_result(cache_key: str, weather: dict[str, Any] | None) -> dict[str, Any] | None:
+def _cache_weather_result(
+    cache_key: str,
+    weather: dict[str, Any] | None,
+    asked_city: str | None = None,
+) -> dict[str, Any] | None:
     if weather is None:
         return None
     payload = dict(weather)
+    if asked_city:
+        _name_place_used(payload, asked_city)
     payload.setdefault("cached", False)
     payload.setdefault("stale", False)
     get_api_cache().set_public(
@@ -1885,6 +1934,7 @@ async def fetch_weather(
                     return _cache_weather_result(
                         cache_key,
                         await _enrich_with_air_quality(merged, geocoded_coords[0], geocoded_coords[1]),
+                        city,
                     )
             elif geocoded_coords:
                 gfs_result = await _fetch_self_gfs(
@@ -1896,14 +1946,17 @@ async def fetch_weather(
                     return _cache_weather_result(
                         cache_key,
                         await _enrich_with_air_quality(gfs_result, geocoded_coords[0], geocoded_coords[1]),
+                        city,
                     )
                 return _cache_weather_result(
                     cache_key,
                     await _enrich_with_air_quality(
-                        await _fetch_wttr(city=city),
+                        # The matched coordinates: by name, wttr.in may pick another place.
+                        await _fetch_wttr(lat=geocoded_coords[0], lon=geocoded_coords[1], city=city),
                         geocoded_coords[0],
                         geocoded_coords[1],
                     ),
+                    city,
                 )
 
         if geocoded_coords:
@@ -1916,6 +1969,7 @@ async def fetch_weather(
                 return _cache_weather_result(
                     cache_key,
                     await _enrich_with_air_quality(gfs_result, geocoded_coords[0], geocoded_coords[1]),
+                    city,
                 )
 
         # --- Fallback: wttr.in ---
@@ -1934,6 +1988,7 @@ async def fetch_weather(
                     geocoded_coords[0],
                     geocoded_coords[1],
                 ),
+                city,
             )
 
         fallback = await _fetch_wttr(
@@ -1944,7 +1999,7 @@ async def fetch_weather(
         )
         if lat is not None and lon is not None:
             return _cache_weather_result(cache_key, await _enrich_with_air_quality(fallback, lat, lon))
-        return _cache_weather_result(cache_key, fallback)
+        return _cache_weather_result(cache_key, fallback, city)
 
     except Exception as exc:
         log.warning("Weather fetch failed: %s", exc)

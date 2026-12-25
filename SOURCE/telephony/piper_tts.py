@@ -163,7 +163,7 @@ class PiperPhoneTTSService(TTSService):
                 producer.cancel()
 
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame, None]:
-        logger.debug("%s: Generating TTS [%s]", self, text)
+        logger.debug("%s: Generating TTS (%d chars)", self, len(text))
         try:
             await self.start_tts_usage_metrics(text)
             emitted_audio = False

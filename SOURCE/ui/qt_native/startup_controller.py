@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib
 import socket
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -489,6 +490,18 @@ def _start_backend(host: str, port: int, policy: StartupPolicy) -> BackendStartu
         return BackendStartupResult(boot=None, error=exc.__class__.__name__, detail=str(exc))
 
 
+def _thread_position(thread: threading.Thread | None) -> tuple[tuple[int, int], ...] | None:
+    """Where a running thread is in the code right now; None once it has ended."""
+    if thread is None or not thread.is_alive() or thread.ident is None:
+        return None
+    frame = sys._current_frames().get(thread.ident)
+    position = []
+    while frame is not None:
+        position.append((id(frame.f_code), frame.f_lasti))
+        frame = frame.f_back
+    return tuple(position)
+
+
 HealthProbeCallable = Callable[[], HealthStatus]
 
 
@@ -507,6 +520,9 @@ class StartupCoordinator(QObject):
     failed = Signal(str, dict)
     health_result = Signal(object)
     ready_prepared = Signal(object)
+    # Startup is slow but not failed; emitted once per start cycle.
+    still_starting = Signal(dict)
+    backend_started = Signal()
 
     def __init__(
         self,
@@ -527,6 +543,10 @@ class StartupCoordinator(QObject):
         self._health_timer: QTimer | None = None
         self._backend_thread: threading.Thread | None = None
         self._start_time: float = 0.0
+        # The last time the backend thread was seen to have moved, and where it was.
+        self._progress_at: float = 0.0
+        self._progress_position: tuple[tuple[int, int], ...] | None = None
+        self._still_starting_reported = False
         # Monotonic timestamp of the RUNNING -> DEGRADED edge, or None while the
         # backend is answering. Kept so a degraded window is measurable rather
         # than merely announced once.
@@ -547,6 +567,9 @@ class StartupCoordinator(QObject):
         self._health_generation = 0
         self.health_result.connect(self._handle_health_result)
         self.ready_prepared.connect(self._handle_ready_prepared)
+        # A backend that comes up after startup was called failed is picked up
+        # without a click; retry() does nothing in any other state.
+        self.backend_started.connect(self.retry)
 
     # ------------------------------------------------------------------
     # Public API
@@ -563,6 +586,7 @@ class StartupCoordinator(QObject):
         self._readiness_retry_count = 0
         self._ready_emitted = False
         self._readiness_failure_reported = False
+        self._still_starting_reported = False
         self._set_state(
             StartupState.STARTING_BACKEND,
             {
@@ -603,7 +627,8 @@ class StartupCoordinator(QObject):
             return False
 
         self.api_client.backend_ready = False
-        if self._backend is None:
+        still_booting = self._backend_thread is not None and self._backend_thread.is_alive()
+        if self._backend is None and not still_booting:
             logger.info("Retrying failed backend startup")
             self.start()
             return True
@@ -614,8 +639,9 @@ class StartupCoordinator(QObject):
         self._degraded_since = None
         self._readiness_retry_count = 0
         self._readiness_failure_reported = False
+        self._still_starting_reported = False
         self._set_state(
-            StartupState.WAITING_READY,
+            StartupState.STARTING_BACKEND if self._backend is None else StartupState.WAITING_READY,
             {
                 "host": self.host,
                 "port": self.port,
@@ -648,6 +674,27 @@ class StartupCoordinator(QObject):
         if self._health_timer is None or self._state == StartupState.FAILED:
             return
         self._health_timer.start(max(1, int(interval_ms)))
+
+    def _stalled_for_s(self) -> float:
+        """Seconds since startup last got anywhere (main thread only).
+
+        The backend boots on a thread of this process. As long as that thread
+        keeps moving through its code, startup is slow, not failed.
+        """
+        now = time.monotonic()
+        position = _thread_position(self._backend_thread)
+        if position != self._progress_position:
+            self._progress_position = position
+            self._progress_at = now
+        return now - max(self._start_time, self._progress_at)
+
+    def _report_still_starting(self) -> None:
+        elapsed = time.monotonic() - self._start_time
+        if self._still_starting_reported or elapsed < self.policy.slow_start_notice_s:
+            return
+        self._still_starting_reported = True
+        logger.warning("Backend is still starting after %.0fs; waiting for it", elapsed)
+        self.still_starting.emit({"elapsed_s": round(elapsed, 2)})
 
     def _next_readiness_delay_ms(self, elapsed_s: float) -> int:
         delays = self.policy.readiness_backoff_ms or (30000,)
@@ -714,6 +761,7 @@ class StartupCoordinator(QObject):
                         "port": self.port,
                     },
                 )
+            self.backend_started.emit()
             _emit_debug(
                 "app_starting",
                 {
@@ -747,13 +795,13 @@ class StartupCoordinator(QObject):
     def _queue_health_probe(self) -> None:
         if self._state == StartupState.FAILED:
             return
-        elapsed = time.monotonic() - self._start_time if self._start_time else 0.0
         # readiness_timeout applies to the STARTUP window only. Once the backend
         # has answered ready at least once, a later outage is DEGRADED (still
         # polled, still recoverable) -- routing it into FAILED here would stop
         # the probe timer and strand the UI in a state with no way back.
         post_startup = self._state in (StartupState.RUNNING, StartupState.DEGRADED)
-        if not post_startup and elapsed >= self.policy.readiness_timeout_s:
+        stalled = 0.0 if post_startup or not self._start_time else self._stalled_for_s()
+        if stalled >= self.policy.readiness_timeout_s:
             self._fail_readiness_timeout(
                 HealthStatus(
                     ready=False,
@@ -765,9 +813,11 @@ class StartupCoordinator(QObject):
                     },
                     http_status=0,
                 ),
-                elapsed,
+                stalled,
             )
             return
+        if not post_startup and self._start_time:
+            self._report_still_starting()
         if self._health_worker_active:
             return
         self._health_worker_active = True
@@ -907,11 +957,12 @@ class StartupCoordinator(QObject):
             # poll, so do not re-announce the transition on every tick.
             self._schedule_health_probe(self.policy.passive_poll_interval_ms)
             return
-        if elapsed >= self.policy.readiness_timeout_s and self._state != StartupState.FAILED:
-            self._fail_readiness_timeout(status, elapsed)
+        stalled = self._stalled_for_s()
+        if stalled >= self.policy.readiness_timeout_s:
+            self._fail_readiness_timeout(status, stalled)
             return
 
-        delay_ms = self._next_readiness_delay_ms(elapsed)
+        delay_ms = self._next_readiness_delay_ms(stalled)
         logger.debug(
             "[DIAG_STARTUP] readiness retry scheduled in %sms attempt=%s endpoint=%s",
             delay_ms,

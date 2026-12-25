@@ -859,10 +859,10 @@ def load_production_hook_config(
 
 def _default_plugin_hook_roots() -> tuple[Path, ...]:
     try:
-        from core.constants import PLUGIN_BUILTIN_DIR, PLUGIN_USER_DIR
+        from plugins.config_manager import default_plugin_dirs
     except ImportError:
         return ()
-    return (Path(PLUGIN_BUILTIN_DIR), Path(PLUGIN_USER_DIR))
+    return default_plugin_dirs()
 
 
 def _default_skill_hook_roots() -> tuple[Path, ...]:

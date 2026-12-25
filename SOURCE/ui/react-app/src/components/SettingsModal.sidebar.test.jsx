@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import SettingsModal from './SettingsModal';
+import { dismissAllDialogs } from './ViolaDialog';
 import { applyTheme, getCurrentThemeMode, setAccent, THEME } from '../config';
 
 const settingsHarness = vi.hoisted(() => ({
@@ -99,12 +100,58 @@ describe('SettingsModal sidebar shell', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Color Theme:/ }));
     fireEvent.click(await screen.findByRole('option', { name: 'Light' }));
     expect(getCurrentThemeMode()).toBe('light');
-    if (dismiss === 'Escape') fireEvent.keyDown(document, { key: 'Escape' });
-    else fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(onClose).toHaveBeenCalled();
+    if (dismiss === 'Escape') {
+      fireEvent.keyDown(document, { key: 'Escape' });
+      fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    } else fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(getCurrentThemeMode()).toBe('dark');
     expect(THEME.colors.accent).toBe('#123456');
     expect(settingsHarness.updateSettings).not.toHaveBeenCalled();
+  });
+
+  describe('unsaved changes', () => {
+    const closeWith = {
+      'the X': () => fireEvent.click(screen.getByRole('button', { name: /close/i })),
+      Escape: () => fireEvent.keyDown(document, { key: 'Escape' }),
+      'a click outside': () => fireEvent.click(screen.getByTestId('settings-modal').parentElement),
+    };
+
+    afterEach(() => { act(() => dismissAllDialogs()); });
+
+    it.each(Object.keys(closeWith))('are not dropped silently by %s', async (how) => {
+      const onClose = vi.fn();
+      render(<SettingsModal isOpen onClose={onClose} initialTab="customize" />);
+      fireEvent.click(await screen.findByRole('button', { name: /Color Theme:/ }));
+      fireEvent.click(await screen.findByRole('option', { name: 'Light' }));
+
+      await act(async () => { closeWith[how](); });
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+      await waitFor(() => expect(screen.queryByText('Close without saving?')).toBeNull());
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
+
+      await act(async () => { closeWith[how](); });
+      fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      expect(settingsHarness.updateSettings).not.toHaveBeenCalled();
+    });
+
+    it.each(Object.keys(closeWith))('nothing is asked by %s when nothing changed', async (how) => {
+      const onClose = vi.fn();
+      render(<SettingsModal isOpen onClose={onClose} initialTab="customize" />);
+      await act(async () => { closeWith[how](); });
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Close without saving?')).toBeNull();
+    });
+  });
+
+  it('keeps Save outside the scrolling page', () => {
+    render(<SettingsModal isOpen onClose={vi.fn()} />);
+    const save = screen.getByRole('button', { name: 'Save Changes' });
+    expect(screen.getByRole('tabpanel')).not.toContainElement(save);
+    expect(screen.getByTestId('settings-modal')).toContainElement(save);
   });
 
   it('keeps the selected theme after Save succeeds', async () => {

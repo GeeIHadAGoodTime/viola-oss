@@ -614,6 +614,12 @@
 						}
 						sendDiagnostic('CONTROL_PLAYBACK_RATE', { rate: data.rate });
 					}
+				} else if (command === 'showError' && data.text) {
+					// The app knows why this PC cannot play; say that instead of a code.
+					if (errorEl) {
+						errorEl.textContent = data.text;
+						errorEl.style.display = 'block';
+					}
 				} else if (command === 'getDiagnostics') {
 					// Explicit diagnostic request via control command
 					window.violaDiagnostics.sendToParent();

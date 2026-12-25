@@ -244,10 +244,10 @@ async def _resolve_nearest_store_address(*, business_name: str, profile_address:
 
         result = await web_search(query)
     except Exception as exc:
-        logger.warning("Pre-call store search failed for %s: %s", business_name, exc)
+        logger.warning("Pre-call store search failed: %s", type(exc).__name__)
         return ""
     if not getattr(result, "ok", False):
-        logger.warning("Pre-call store search returned no usable result for %s: %s", business_name, result.error)
+        logger.warning("Pre-call store search returned no usable result")
         return ""
     return _extract_address_from_search_data(getattr(result, "data", None))
 

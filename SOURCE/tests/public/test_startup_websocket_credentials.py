@@ -76,7 +76,8 @@ class StartupWebSocketCredentialTests(unittest.TestCase):
         window_methods = methods(webview_path, "ViolaWebViewWindow", {
             "_build_credentials_js", "_install_or_refresh_credentials_script",
             "_load_react_ui", "_on_backend_ready", "_refresh_credentials_after_load",
-        }, {"json": json, "logger": Mock(), "LOCALHOST_NAME": "localhost", "QUrl": str})
+        }, {"json": json, "logger": Mock(), "LOCALHOST_NAME": "localhost", "QUrl": str,
+            "QTimer": Mock(), "_SHELL_LOAD_RETRY_MS": 5000})
         for name, method in window_methods.items():
             setattr(self.window, name, MethodType(method, self.window))
 
@@ -86,6 +87,7 @@ class StartupWebSocketCredentialTests(unittest.TestCase):
             "ui.security.auth": SimpleNamespace(AuthenticationPlugin=lambda _: self.auth),
             "ui.security.config": SimpleNamespace(get_security_config=lambda: config),
             "PySide6.QtWebEngineCore": SimpleNamespace(QWebEngineScript=Script),
+            "ui.qt_native.touch_input": SimpleNamespace(is_touch_first=lambda: False),
         }
         self.imports = patch("builtins.__import__", side_effect=lambda name, *args, **kwargs:
                              modules[name] if name in modules else original_import(name, *args, **kwargs))

@@ -90,6 +90,7 @@ function makeBridge(answer = (callback) => callback(true)) {
     closeNativeVideo: vi.fn(),
     nativeVideoMessage: signal(),
     nativeVideoFailed: signal(),
+    nativeVideoAdded: signal(),
   };
 }
 
@@ -208,6 +209,19 @@ describe('which player the hub uses', () => {
     await act(async () => { answer(true); });
     expect(iframe()).toBeInTheDocument();
     expect(window.viola.openNativeVideo).not.toHaveBeenCalled();
+
+    await show(view, makePlayer({ now_playing: { id: 't2', title: 'Next', video_id: 'next-video', provider: 'youtube_iframe' } }));
+    expect(iframe()).toBeNull();
+    expect(window.viola.openNativeVideo).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays the next song in WebView2 once the shell has added it, and leaves the current one alone', async () => {
+    window.viola.nativeVideoAvailable = (callback) => callback(false);
+    const view = await mount();
+    expect(iframe()).toBeInTheDocument();
+
+    await act(async () => { window.viola.nativeVideoAdded.emit(); });
+    expect(iframe()).toBeInTheDocument();
 
     await show(view, makePlayer({ now_playing: { id: 't2', title: 'Next', video_id: 'next-video', provider: 'youtube_iframe' } }));
     expect(iframe()).toBeNull();
@@ -351,6 +365,130 @@ describe('the native player never covers what belongs on top', () => {
   });
 });
 
+describe('error 5 in the page player when WebView2 is the reason', () => {
+  async function stopInIframe(problem) {
+    vi.useFakeTimers();
+    window.viola.nativeVideoAvailable = (callback) => callback(false);
+    if (problem !== undefined) window.viola.nativeVideoRuntimeProblem = (callback) => callback(problem);
+    await mount();
+    const post = vi.spyOn(iframe().contentWindow, 'postMessage');
+    await act(async () => {
+      window.dispatchEvent(new MessageEvent('message', {
+        origin: window.location.origin,
+        data: { type: 'yt_iframe_error', payload: { error: 5, fatal: false, videoId: VIDEO } },
+      }));
+      await vi.advanceTimersByTimeAsync(5100);
+    });
+    return post.mock.calls.map(([m]) => m).find((m) => m.command === 'showError')?.text;
+  }
+
+  it.each([
+    ['missing', /this PC is missing Microsoft Edge WebView2 Runtime\. Install it from/],
+    ['outdated', /WebView2 Runtime on this PC is too old\. Install the current version from/],
+  ])('says what is wrong and what to do when it is %s', async (problem, text) => {
+    expect(await stopInIframe(problem)).toMatch(text);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('says Viola is adding it while that is still going on', async () => {
+    const text = /Viola is adding a Microsoft component that music needs\. The song goes on when it is ready\./;
+    expect(await stopInIframe('installing')).toMatch(text);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('asks again when the song stops, because adding it can fail after the page opened', async () => {
+    const answers = ['installing', 'missing'];
+    window.viola.nativeVideoRuntimeProblem = (callback) => callback(answers.length > 1 ? answers.shift() : answers[0]);
+    expect(await stopInIframe()).toMatch(/Install it from/);
+    expect(screen.queryByText(/Viola is adding/)).toBeNull();
+  });
+
+  it.each([['another reason', ''], ['a shell that cannot say', undefined]])('does not blame WebView2 for %s', async (_name, problem) => {
+    expect(await stopInIframe(problem)).toBeUndefined();
+    expect(screen.queryByText(/WebView2/)).toBeNull();
+    expect(screen.getByText(/YouTube stopped this song\./)).toBeInTheDocument();
+  });
+});
+
+describe('a song YouTube stopped in the page player goes on in WebView2', () => {
+  const wait = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const fromPage = (type, payload) => act(async () => {
+    window.dispatchEvent(new MessageEvent('message', {
+      origin: window.location.origin, data: { type, payload: { videoId: VIDEO, ...payload } },
+    }));
+  });
+  const commands = () => window.viola.postNativeVideoMessage.mock.calls.map(([json]) => JSON.parse(json));
+  const added = () => act(async () => { window.viola.nativeVideoAdded.emit(); });
+
+  async function playInPage() {
+    vi.useFakeTimers();
+    window.viola.nativeVideoAvailable = (callback) => callback(false);
+    window.viola.nativeVideoRuntimeProblem = (callback) => callback('installing');
+    const view = await mount();
+    await fromPage('yt_iframe_state', { state: 1 });
+    await fromPage('yt_iframe_time', { currentTime: 36, duration: 312, state: 1 });
+    return view;
+  }
+
+  it('where it stopped and at the right volume, once Viola has added it', async () => {
+    await playInPage();
+    // What the test PC's player said: unstarted, then paused just before the error.
+    await fromPage('yt_iframe_error', { error: 5, fatal: false });
+    await fromPage('yt_iframe_state', { state: -1 });
+    await fromPage('yt_iframe_state', { state: 2 });
+    await fromPage('yt_iframe_time', { currentTime: 35.5, duration: 312, state: 2 });
+    await wait(5100);
+    expect(iframe()).toBeInTheDocument();
+    expect(screen.getByText(/Viola is adding a Microsoft component/)).toBeInTheDocument();
+    expect(sentTo('youtube_state').at(-1).payload.state).toBe('PAUSED');
+
+    await added();
+    expect(iframe()).toBeNull();
+    expect(window.viola.openNativeVideo).toHaveBeenCalledTimes(1);
+
+    await fromPlayer('yt_iframe_ready', { ready: true });
+    expect(commands()).toContainEqual({ type: 'control', command: 'seekTo', seconds: 36 });
+    expect(commands()).toContainEqual({ type: 'control', command: 'setVolume', level: 80 });
+    await fromPlayer('yt_iframe_state', { state: 1 });
+    expect(sentTo('youtube_state').at(-1).payload.state).toBe('PLAYING');
+
+    // Only once: a later "ready" must not throw the listener back.
+    await fromPlayer('yt_iframe_ready', { ready: true });
+    expect(commands().filter((m) => m.command === 'seekTo')).toHaveLength(1);
+  });
+
+  it('without a message when WebView2 was ready before the song stopped', async () => {
+    await playInPage();
+    await added();
+    expect(iframe()).toBeInTheDocument();
+
+    await fromPage('yt_iframe_error', { error: 5, fatal: false });
+    await wait(5100);
+    expect(surface()).toBeInTheDocument();
+    expect(screen.queryByText(/YouTube stopped/)).toBeNull();
+  });
+
+  it('but not a song the user has already left', async () => {
+    const view = await playInPage();
+    await fromPage('yt_iframe_error', { error: 5, fatal: false });
+    await wait(5100);
+    await show(view, makePlayer({ now_playing: { id: 't2', title: 'Next', video_id: 'next-video', provider: 'youtube_iframe' } }));
+    await added();
+    expect(iframe()).toBeInTheDocument();
+    expect(window.viola.openNativeVideo).not.toHaveBeenCalled();
+  });
+
+  it('and back to the page player when WebView2 then fails', async () => {
+    await playInPage();
+    await fromPage('yt_iframe_error', { error: 5, fatal: false });
+    await wait(5100);
+    await added();
+    await act(async () => { window.viola.nativeVideoFailed.emit('process exited'); });
+    expect(surface()).toBeNull();
+    expect(iframe()).toBeInTheDocument();
+  });
+});
+
 describe("YouTube's error 5 in the middle of a song", () => {
   const STOPPED = /YouTube stopped this song\./;
   const youtubeStates = () => sentTo('youtube_state').map((m) => m.payload.state);
@@ -394,6 +532,15 @@ describe("YouTube's error 5 in the middle of a song", () => {
 
     expect(screen.queryByText(STOPPED)).toBeNull();
     expect(youtubeStates().at(-1)).toBe('PLAYING');
+  });
+
+  it('says nothing when the user pauses the song after it played on', async () => {
+    await playThenError();
+    await fromPlayer('yt_iframe_state', { state: 1 });
+    await fromPlayer('yt_iframe_time', { currentTime: 47, duration: 200, state: 1 });
+    await fromPlayer('yt_iframe_state', { state: 2 });
+    await wait(6000);
+    expect(screen.queryByText(STOPPED)).toBeNull();
   });
 
   it('does not blame the next song', async () => {

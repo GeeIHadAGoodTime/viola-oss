@@ -527,7 +527,7 @@ const SettingsModal = React.memo(function SettingsModal({ isOpen, onClose, initi
     comingSoon = NO_COMING_SOON,
   } = useSettings({ initialFetchDelayMs: MODAL_OPEN_DEFER_MS });
   const {
-    draft: localSettings, hasChanges, setDraft: setLocalSettings,
+    draft: localSettings, hasChanges, wouldLoseEdits, setDraft: setLocalSettings,
     beginSave: beginDraftSave, finishSave: finishDraftSave, resetDraft,
   } = useSettingsDraft(settings, isOpen);
   const speechSelection = customerSpeechSelection(localSettings, customerSpeech);
@@ -1457,18 +1457,34 @@ const SettingsModal = React.memo(function SettingsModal({ isOpen, onClose, initi
     onClose();
   }, [settings, resetDraft, clearError, onClose, retireLocalAiRead, retireWeeklyReview]);
 
+  // The X, Escape and a click outside do not say what happens to unsaved
+  // changes, so they never drop them without asking. The Cancel button does.
+  const handleClose = useCallback(async () => {
+    if (wouldLoseEdits()) {
+      const discard = await confirmDialog({
+        title: 'Close without saving?',
+        body: 'Your changes in Settings are not saved yet.',
+        confirmLabel: 'Discard changes',
+        cancelLabel: 'Keep editing',
+        danger: true,
+      });
+      if (!discard) return;
+    }
+    handleCancel();
+  }, [wouldLoseEdits, handleCancel]);
+
   // Escape key closes the modal (a11y / keyboard parity with other modals)
   useEffect(() => {
     if (!isOpen) return undefined;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        handleCancel();
+        handleClose();
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleCancel]);
+  }, [isOpen, handleClose]);
 
   const handleDeleteAllCallData = useCallback(async () => {
     const confirmed = await confirmDialog({
@@ -4328,7 +4344,7 @@ const SettingsModal = React.memo(function SettingsModal({ isOpen, onClose, initi
           boxSizing: 'border-box',
           fontFamily: "'Segoe UI', 'SF Pro Display', -apple-system, sans-serif",
         }}
-        onClick={handleCancel}
+        onClick={handleClose}
       >
         {/* Settings Modal */}
         <div
@@ -4363,7 +4379,7 @@ const SettingsModal = React.memo(function SettingsModal({ isOpen, onClose, initi
             <h2 id="settings-modal-title" style={{ margin: 0, fontFamily: theme.fonts.display, fontSize: '25px', fontWeight: 600, letterSpacing: '0.3px', color: theme.colors.textBright }}>
               Settings
             </h2>
-            <CloseButton onClick={handleCancel} />
+            <CloseButton onClick={handleClose} />
           </div>
 
           <div
@@ -4519,13 +4535,6 @@ const SettingsModal = React.memo(function SettingsModal({ isOpen, onClose, initi
                   flexDirection: 'column',
                 }}
               >
-                {/* The footer (Cancel / Save) scrolls with the tab content and
-                    sticks to the bottom of the scroll viewport only when the
-                    content is short (flex:1 0 auto spacer). A footer pinned as
-                    a fixed sibling OVER an internally-scrolling panel
-                    geometrically overlaps whatever row sits at the scroll fold
-                    (raw-rect overlap the display-integrity gate flags); this
-                    keeps every button identical while removing that overlap. */}
                 <div style={{ flex: '1 0 auto' }}>
                   {loading ? (
                     <div style={{ textAlign: 'center', color: theme.colors.textMuted, padding: '40px' }}>
@@ -4539,42 +4548,41 @@ const SettingsModal = React.memo(function SettingsModal({ isOpen, onClose, initi
                     activeTabContent
                   )}
                 </div>
+              </div>
 
-                {/* Footer (scrolls with content) */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-end',
-                  gap: '12px',
-                  marginTop: isMobileViewport ? '16px' : '24px',
-                  paddingTop: isMobileViewport ? '14px' : '16px',
-                  borderTop: `1px solid ${theme.colors.borderLight}`,
-                  flexShrink: 0,
-                  flexWrap: 'wrap',
-                }}>
-                  {error && (
-                    <span style={{ color: theme.colors.statusRed, fontSize: '13px', marginRight: 'auto' }}>
-                      {getSafeErrorMessage(error, 'Something went wrong. Check your connection and try again.')}
+              {/* Below the scrolling panel, not in it: Save is in view on every page. */}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                gap: '12px',
+                padding: isMobileViewport ? '12px' : '14px 24px',
+                borderTop: `1px solid ${theme.colors.borderLight}`,
+                flexShrink: 0,
+                flexWrap: 'wrap',
+              }}>
+                {error && (
+                  <span style={{ color: theme.colors.statusRed, fontSize: '13px', marginRight: 'auto' }}>
+                    {getSafeErrorMessage(error, 'Something went wrong. Check your connection and try again.')}
+                  </span>
+                )}
+                <FooterButton variant="secondary" onClick={handleCancel}>
+                  Cancel
+                </FooterButton>
+                <FooterButton
+                  variant="primary"
+                  onClick={handleSave}
+                  disabled={!hasChanges || saving}
+                >
+                  {saving ? (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <svg width="12" height="12" viewBox="0 0 24 24" data-essential-motion="spin" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite', flexShrink: 0 }}>
+                        <path d="M21 12a9 9 0 11-6.219-8.56" />
+                      </svg>
+                      Saving...
                     </span>
-                  )}
-                  <FooterButton variant="secondary" onClick={handleCancel}>
-                    Cancel
-                  </FooterButton>
-                  <FooterButton
-                    variant="primary"
-                    onClick={handleSave}
-                    disabled={!hasChanges || saving}
-                  >
-                    {saving ? (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <svg width="12" height="12" viewBox="0 0 24 24" data-essential-motion="spin" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite', flexShrink: 0 }}>
-                          <path d="M21 12a9 9 0 11-6.219-8.56" />
-                        </svg>
-                        Saving...
-                      </span>
-                    ) : 'Save Changes'}
-                  </FooterButton>
-                </div>
+                  ) : 'Save Changes'}
+                </FooterButton>
               </div>
             </div>
           </div>

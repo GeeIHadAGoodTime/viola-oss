@@ -48,6 +48,9 @@ class NativeVideo(QObject):
 
     message = Signal(str)
     failed = Signal(str)
+    # WebView2 was missing and Viola has added it: the next video can play here.
+    added = Signal()
+    _runtime_installed = Signal()  # from the installer's thread to this one
 
     def __init__(
         self,
@@ -70,6 +73,7 @@ class NativeVideo(QObject):
         self._set_fullscreen = set_fullscreen
         self._player = None
         self._available: bool | None = None
+        self._runtime_installed.connect(self._on_runtime_installed)
         self._open = False
         self._visible = False
         self._css_rect: QRect | None = None
@@ -88,12 +92,40 @@ class NativeVideo(QObject):
         if self._available is None:
             self._available = False
             if sys.platform == "win32":
-                from ui.qt_native.webview2_player import runtime_version
+                from ui.qt_native import webview2_install
+                from ui.qt_native.webview2_player import runtime_problem, runtime_version
 
                 version = runtime_version()
                 self._available = version is not None
                 logger.info("Native video player: %s", f"WebView2 {version}" if version else "not available")
+                if version is None and runtime_problem():
+                    webview2_install.ensure_installed(self._runtime_installed.emit)
         return self._available
+
+    def _on_runtime_installed(self) -> None:
+        self._available = None
+        if self.available():
+            self.added.emit()
+
+    def runtime_problem(self) -> str:
+        """Why Windows' WebView2 stops us from playing here, or ``""`` when it does not.
+
+        ``"missing"`` or ``"outdated"``: the user has to install it.
+        ``"installing"``: Viola is adding it right now.
+        """
+        if self.available():
+            return ""
+        from ui.qt_native.webview2_player import runtime_problem
+
+        try:
+            from ui.qt_native import webview2_install
+        except ImportError:
+            return runtime_problem()
+        # Asked first: Windows already lists the runtime while Microsoft's
+        # installer is still at work, and until that ends we cannot play here.
+        if webview2_install.state() == "installing":
+            return "installing"
+        return runtime_problem()
 
     def open(self, path: str) -> bool:
         """Load the player page. ``path`` must be Viola's own player page."""

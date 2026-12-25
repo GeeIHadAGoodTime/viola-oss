@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-VIOLA_VERSION = "1.0.6"
+VIOLA_VERSION = "1.0.7"
 
 
 class Status(StrEnum):

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { GroupCard, RoomMemberItem } from './RoomGroupsModal';
+import RoomGroupsModal, { GroupCard, RoomMemberItem } from './RoomGroupsModal';
 import { useRoomGroups } from '../hooks/useRoomGroups';
 import { apiFetch } from '../hooks/useViolaApi';
 
@@ -475,4 +475,23 @@ describe('Rooms volume through the real parent hook', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('not confirmed');
   });
 
+});
+
+describe('Rooms panel while a room is being added', () => {
+  afterEach(cleanup);
+
+  it('stays open on a click outside, and closes with X and Escape', async () => {
+    apiFetch.mockResolvedValue({ groups: [], pairing_code: 'maple-tiger', pairing_ticket_expires_in: 600 });
+    const onClose = vi.fn();
+    await act(async () => { render(<RoomGroupsModal isOpen onClose={onClose} />); });
+
+    const overlay = screen.getByRole('dialog', { name: 'Rooms' }).parentElement;
+    fireEvent.mouseDown(overlay);
+    fireEvent.click(overlay);
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
 });

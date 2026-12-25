@@ -73,9 +73,12 @@ class StartupPolicy:
 
     backend_start_grace_s: float = 2.0
     backend_start_timeout_s: float = 35.0
-    # Headroom for heavy first-run init (model loading) before uvicorn binds; a
-    # too-tight window painted "Backend Failed" on slow starts (2026-05-29 P0).
+    # How long startup may go WITHOUT PROGRESS before it is called failed. While
+    # the backend thread is still working its way through start-up the clock does
+    # not run: very slow PCs need more than this in total and do come up.
     readiness_timeout_s: float = 120.0
+    # From here on the window says that Viola is still starting.
+    slow_start_notice_s: float = 60.0
     poll_interval_ms: int = 600
     initial_probe_delay_ms: int = 500
     # Capped so probes stay frequent within the readiness window. The old

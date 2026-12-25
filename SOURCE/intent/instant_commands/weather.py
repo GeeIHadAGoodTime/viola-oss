@@ -13,7 +13,7 @@ class WeatherHandlersMixin:
         try:
             import re as _re
 
-            from backend.weather_fetch import fetch_weather
+            from backend.weather_fetch import fetch_weather, place_not_found
             from utils.weather_location import (
                 WEATHER_LOCATION_REQUIRED_MESSAGE,
                 resolve_weather_request_location,
@@ -48,6 +48,14 @@ class WeatherHandlersMixin:
                 }
 
             weather_data = await fetch_weather(city=city)
+            if place_not_found(city):
+                return {
+                    "ok": False,
+                    "message": 'I couldn\'t find a place called "%s". Check the spelling, or try a larger town nearby.'
+                    % city,
+                    "data": {},
+                    "error": "weather_place_not_found",
+                }
             if not weather_data:
                 return {
                     "ok": False,

@@ -496,20 +496,9 @@ def submit_consult_user_reply(
 
 
 def _issuer_channel_description(call_record: Any | None) -> str:
-    if call_record is None:
-        return "{}"
+    """The kind of channel for the log; its other details can hold a number or a chat name."""
     info = getattr(call_record, "issuer_channel_info", None)
-    if isinstance(info, dict) and info:
-        return str(info)
-    channel = getattr(call_record, "issuer_channel", None)
-    if channel is None:
-        return "{}"
-    return str(
-        {
-            "channel_type": getattr(channel, "channel_type", ""),
-            "channel_class": type(channel).__name__,
-        }
-    )
+    return str(info.get("channel_type") or "none") if isinstance(info, dict) else "none"
 
 
 # Issuer channel types that get a genuine live wait for consult_user, via the
@@ -620,7 +609,7 @@ async def _ask_call_issuer(question: str, call_record: Any | None) -> str:
     if issuer_channel is None:
         logger.info(
             "consult_user issuer channel unavailable; using fallback response (issuer=%s)",
-            _issuer_channel_description(call_record)[:160],
+            _issuer_channel_description(call_record),
         )
         return CONSULT_USER_FALLBACK_ANSWER
 
@@ -743,7 +732,7 @@ async def consult_user_handler(params, call_record: Any | None = None) -> None:
     question = str(args.get("question") or "").strip()
     urgency = str(args.get("urgency") or "medium")
 
-    logger.info("consult_user called: question=%s, urgency=%s", str(question)[:80], urgency)
+    logger.info("consult_user called: question=%d chars, urgency=%s", len(question), urgency)
 
     # Route question to the call issuer, not the call recipient. Runtime code
     # must not inject hold-cue speech here; if a pause should be acknowledged,
@@ -784,7 +773,7 @@ async def consult_user_handler(params, call_record: Any | None = None) -> None:
         safe_answer = CONSULT_USER_FALLBACK_ANSWER
 
     # 3. Inject answer via result_callback (auto re-runs LLM)
-    logger.info("consult_user answer: %s", safe_answer[:80])
+    logger.info("consult_user answer: %d chars", len(safe_answer))
     await params.result_callback(
         {"user_response": safe_answer},
         properties=_continue_llm_function_result_properties(),
@@ -869,7 +858,7 @@ async def present_call_plan_handler(params) -> None:
         plan_text += "\nIf that doesn't work: %s" % fallback_plan
     plan_text += "\n\nShall I go ahead and dial?"
 
-    logger.info("present_call_plan: %s", plan_text[:120])
+    logger.info("present_call_plan: %d chars", len(plan_text))
 
     # Ask user for approval via multi-channel ask_user
     approved = False
@@ -922,9 +911,9 @@ async def present_call_plan_handler(params) -> None:
         logger.debug("present_call_plan broadcast failed: %s", exc)
 
     logger.info(
-        "present_call_plan result: approved=%s, feedback=%s",
+        "present_call_plan result: approved=%s, feedback=%d chars",
         approved,
-        user_feedback[:80],
+        len(user_feedback),
     )
     await params.result_callback({"approved": approved, "user_feedback": user_feedback})
 
@@ -1062,7 +1051,7 @@ def make_conference_user_handler(
         reason = params.arguments.get("reason", "")
         target = params.arguments.get("target", "")
         call_id = getattr(call_record, "call_id", "unknown")
-        logger.info("conference_in_user: call=%s reason=%s", call_id, reason[:120])
+        logger.info("conference_in_user: call=%s reason=%d chars", call_id, len(str(reason or "")))
 
         try:
             founder_phone = await _resolve_conference_user_phone_async(
@@ -1536,7 +1525,7 @@ def make_end_call_handler(
         from datetime import UTC, datetime as _dt
 
         reason = params.arguments.get("reason", "task complete")
-        reason_for_log = str(reason or "")
+        reason_text = str(reason or "")
 
         # PHONE-15 semantic guard: refuse end_call before the assistant has
         # delivered its first turn. Voicemail-terminal flows (detected before
@@ -1548,9 +1537,9 @@ def make_end_call_handler(
         first_turn_complete = bool(getattr(call_record, "first_assistant_turn_complete", False))
         if not first_turn_complete and not voicemail_terminal:
             logger.warning(
-                "end_call: refusing — call %s has no completed assistant turn yet; reason=%s",
+                "end_call: refusing — call %s has no completed assistant turn yet; reason=%d chars",
                 call_record.call_id,
-                reason_for_log[:80],
+                len(reason_text),
             )
             try:
                 await params.result_callback(
@@ -1573,11 +1562,11 @@ def make_end_call_handler(
                     live_seconds = float("inf")
                 if live_seconds < min_duration_seconds and not voicemail_terminal:
                     logger.warning(
-                        "end_call: refusing — call %s only %.1fs old (< %.0fs floor); reason=%s",
+                        "end_call: refusing — call %s only %.1fs old (< %.0fs floor); reason=%d chars",
                         call_record.call_id,
                         live_seconds,
                         min_duration_seconds,
-                        reason_for_log[:80],
+                        len(reason_text),
                     )
                     try:
                         await params.result_callback(
@@ -1594,9 +1583,9 @@ def make_end_call_handler(
 
         if not voicemail_terminal and not _current_end_call_response_has_spoken_text(params):
             logger.warning(
-                "end_call: refusing silent live hangup for call %s; reason=%s",
+                "end_call: refusing silent live hangup for call %s; reason=%d chars",
                 call_record.call_id,
-                reason_for_log[:80],
+                len(reason_text),
             )
             # PHONE-15 path-drop recovery: the model DID express end-intent, just in
             # a text-empty tool-only turn. We still refuse the silent hangup (the
@@ -1607,7 +1596,7 @@ def make_end_call_handler(
             # (recipient speaks again, or the model takes another interactive action).
             with suppress(AttributeError, TypeError):
                 call_record._pending_end_call = _LatchedEndCall(
-                    reason=reason_for_log,
+                    reason=reason_text,
                     telnyx_client=telnyx_client,
                     call_control_id=call_control_id,
                     hangup_after_output_drain=hangup_after_output_drain,
@@ -1626,7 +1615,7 @@ def make_end_call_handler(
                 logger.debug("end_call closing_speech_missing callback failed: %s", exc)
             return
 
-        logger.info("end_call: call=%s reason=%s", call_record.call_id, reason_for_log[:120])
+        logger.info("end_call: call=%s reason=%d chars", call_record.call_id, len(reason_text))
 
         # A voicemail message may have been heard by a person who has just picked
         # up. Do not close the line yet: it stays open for the answer window, and
@@ -1638,7 +1627,7 @@ def make_end_call_handler(
                 call_record._pending_end_call = None
             try:
                 await params.result_callback(
-                    {"call_status": "ending", "reason": reason_for_log},
+                    {"call_status": "ending", "reason": reason_text},
                     properties=_no_llm_function_result_properties(),
                 )
             except Exception as exc:
@@ -1647,7 +1636,7 @@ def make_end_call_handler(
                 await params.llm.push_frame(
                     EndCallHangupFrame(
                         call_id=str(getattr(call_record, "call_id", "")),
-                        reason=reason_for_log,
+                        reason=reason_text,
                         listen_first=True,
                     )
                 )
@@ -1673,7 +1662,7 @@ def make_end_call_handler(
 
         try:
             await params.result_callback(
-                {"call_status": "ending", "reason": reason_for_log},
+                {"call_status": "ending", "reason": reason_text},
                 properties=_no_llm_function_result_properties(),
             )
         except Exception as exc:
@@ -1684,7 +1673,7 @@ def make_end_call_handler(
                 await params.llm.push_frame(
                     EndCallHangupFrame(
                         call_id=str(getattr(call_record, "call_id", "")),
-                        reason=reason_for_log,
+                        reason=reason_text,
                     )
                 )
                 logger.info("end_call: queued media-drained hangup for %s", call_record.call_id)
@@ -1700,7 +1689,7 @@ def make_end_call_handler(
             telnyx_client=telnyx_client,
             call_control_id=call_control_id,
             call_record=call_record,
-            reason_text=reason_for_log,
+            reason_text=reason_text,
         )
 
     return end_call_handler

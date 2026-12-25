@@ -108,7 +108,7 @@ if PIPECAT_AVAILABLE:
             return True
 
         async def run_tts(self, text: str, context_id: str):
-            logger.debug("%s: Generating espeak-ng TTS [%s]", self, text)
+            logger.debug("%s: Generating espeak-ng TTS (%d chars)", self, len(text))
             try:
                 await self.start_tts_usage_metrics(text)
                 audio = await asyncio.to_thread(

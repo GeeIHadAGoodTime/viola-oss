@@ -1583,6 +1583,9 @@ class ContextBuilder:
                     "the user changes details, call the tool with the updated details so safety can re-prompt."
                 ),
             ]
+            paused_request = item.get("paused_request")
+            if isinstance(paused_request, list):
+                lines.extend(str(line) for line in paused_request)
             frames.append(
                 Frame(
                     kind=FrameKind.SYSTEM_REMINDER,

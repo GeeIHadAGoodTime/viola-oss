@@ -82,12 +82,7 @@ def register_track_rating_routes(context: ApiContext, toolbox: RouteToolbox) -> 
                 except Exception as exc:
                     log.debug("Local library like/unlike skipped: %s", exc)
 
-                log.info(
-                    "Track rated: track_id=%s rating=%s title=%s",
-                    track_id,
-                    rating,
-                    title,
-                )
+                log.info("Track rated: track_id=%s rating=%s", track_id, rating)
                 return success_response({"track_id": track_id, "rating": rating})
             except Exception as exc:
                 log.debug("Rate track failed: %s", exc)

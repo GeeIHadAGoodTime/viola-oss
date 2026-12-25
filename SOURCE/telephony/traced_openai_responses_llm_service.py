@@ -268,9 +268,9 @@ def _decode_function_call_arguments(function_call: dict[str, str]) -> dict[str, 
         decoded = json.loads(raw_arguments)
     except json.JSONDecodeError:
         logger.warning(
-            "Failed to parse function call arguments for %s: %s",
+            "Failed to parse function call arguments for %s (%d chars)",
             function_call.get("name") or "<unknown>",
-            raw_arguments,
+            len(raw_arguments),
         )
         return {}
     return decoded if isinstance(decoded, dict) else {}
