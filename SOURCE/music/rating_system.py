@@ -149,6 +149,9 @@ class RatingBackend(Protocol):
     def delete_rating(self, user_id: str, video_id: str) -> None:
         """Delete one rating."""
 
+    async def delete_user_ratings_async(self, user_id: str) -> int:
+        """Delete every rating of one user and return how many there were."""
+
     def rating_count(self) -> int:
         """Return persisted rating row count."""
 
@@ -263,6 +266,13 @@ class SqliteRatingBackend:
                 "DELETE FROM song_ratings WHERE user_id = ? AND video_id = ?",
                 (user_id, video_id),
             )
+
+    async def delete_user_ratings_async(self, user_id: str) -> int:
+        conn = self._connection()
+        # Overwrite the deleted rows in the file instead of leaving them in free space.
+        conn.execute("PRAGMA secure_delete=ON")
+        with conn:
+            return conn.execute("DELETE FROM song_ratings WHERE user_id = ?", (user_id,)).rowcount
 
     def rating_count(self) -> int:
         row = self._connection().execute("SELECT COUNT(*) AS cnt FROM song_ratings").fetchone()
@@ -404,6 +414,13 @@ class PostgresRatingBackend:
                 video_id,
             )
 
+    async def delete_user_ratings_async(self, user_id: str) -> int:
+        await self.initialize_async()
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            deleted = await conn.fetch("DELETE FROM sync_song_ratings WHERE user_id = $1 RETURNING video_id", user_id)
+        return len(deleted)
+
     def rating_count(self) -> int:
         return int(self._run(self.rating_count_async()))
 
@@ -458,6 +475,10 @@ class RatingSystem:
         self._user_ratings: dict[str, dict[str, SongRating]] = {}
 
         self._legacy_storage_path, resolved_db_path = self._resolve_storage_paths(storage_path)
+        # Every place where versions before the database left ratings with open titles.
+        folders = [self._legacy_storage_path.parent] + ([] if storage_path else [Path.home() / ".viola"])
+        name = self._legacy_storage_path.name
+        self._legacy_files = [folder / file for folder in folders for file in (name + ".migrated", name)]
         self._legacy_storage_path.parent.mkdir(parents=True, exist_ok=True)
         self._backend = backend or create_rating_backend(
             resolved_db_path,
@@ -670,17 +691,18 @@ class RatingSystem:
             user_ratings[song_rating.video_id] = song_rating
         return loaded_ratings
 
-    def _load_legacy_json(self) -> dict[str, dict[str, SongRating]]:
-        if not self._legacy_storage_path.exists():
+    def _load_legacy_json(self, path: Path | None = None) -> dict[str, dict[str, SongRating]]:
+        path = path or self._legacy_storage_path
+        if not path.exists():
             return {}
 
         try:
-            with self._legacy_storage_path.open(encoding="utf-8") as handle:
+            with path.open(encoding="utf-8") as handle:
                 data = json.load(handle)
         except Exception as exc:
             log.error(
                 "Failed to load legacy ratings JSON %s: %s",
-                self._legacy_storage_path,
+                path,
                 exc,
             )
             return {}
@@ -726,7 +748,7 @@ class RatingSystem:
         except Exception as exc:
             log.error(
                 "Failed to parse legacy ratings JSON %s: %s",
-                self._legacy_storage_path,
+                path,
                 exc,
             )
             return {}
@@ -771,23 +793,43 @@ class RatingSystem:
     def _db_rating_count(self) -> int:
         return self._backend.rating_count()
 
-    def _mark_legacy_migrated(self) -> None:
-        if not self._legacy_storage_path.exists():
+    def _remove_migrated_legacy_files(self) -> None:
+        """Remove the old files with open titles whose ratings are safely in the database.
+
+        A rating is safe when its row is there with its title. A ``.migrated``
+        file was moved over completely once, so what is missing from the
+        database today was removed by the person since; that only counts when at
+        least one of its ratings is there, which shows it was this database.
+        """
+        files = [path for path in self._legacy_files if path.is_file()]
+        if not files:
             return
-        migrated_path = self._legacy_storage_path.with_suffix(self._legacy_storage_path.suffix + ".migrated")
-        try:
-            self._legacy_storage_path.replace(migrated_path)
-            log.info(
-                "Migrated legacy ratings JSON to database and renamed %s to %s",
-                self._legacy_storage_path,
-                migrated_path,
-            )
-        except Exception as exc:
-            log.warning(
-                "Migrated legacy ratings JSON to database but could not rename %s: %s",
-                self._legacy_storage_path,
-                exc,
-            )
+        safe = {(str(row["user_id"]), str(row["video_id"])) for row in self._backend.load_rows() if row["title"]}
+        for path in files:
+            in_file = {
+                (user_id, video_id) for user_id, songs in self._load_legacy_json(path).items() for video_id in songs
+            }
+            if path == self._legacy_files[0] and in_file & safe:
+                safe |= in_file
+            if in_file and in_file <= safe:
+                path.unlink()
+                log.info("Removed %s: its %d ratings are in the database", path.name, len(in_file))
+
+    def _erase_user_from_legacy_files(self, user_id: str) -> None:
+        """Remove a deleted account's ratings from the old files; only other accounts' ratings stay."""
+        for path in self._legacy_files:
+            if not path.is_file():
+                continue
+            # Ratings without an account ("default") date from before accounts, so they go too.
+            others = {
+                other: {video_id: rating.to_dict() for video_id, rating in songs.items()}
+                for other, songs in self._load_legacy_json(path).items()
+                if other not in (user_id, "default") and songs
+            }
+            if others:
+                path.write_text(json.dumps(others), encoding="utf-8")
+            else:
+                path.unlink()
 
     def _migrate_legacy_json_if_needed(self) -> None:
         if self._db_rating_count() > 0 or not self._legacy_storage_path.exists():
@@ -802,7 +844,6 @@ class RatingSystem:
             return
 
         self._user_ratings = migrated_ratings
-        self._mark_legacy_migrated()
         log.info(
             "Migrated %s song ratings from legacy JSON into the database",
             migrated_count,
@@ -829,6 +870,11 @@ class RatingSystem:
                 self._migrate_legacy_json_if_needed()
             except Exception as exc:
                 log.error("Failed during legacy ratings migration: %s", exc)
+
+            try:
+                self._remove_migrated_legacy_files()
+            except Exception as exc:  # noqa: BLE001, RUF100 - the ratings are loaded; the next start tries again
+                log.warning("Could not remove the old ratings file yet: %s", exc)
 
             if self._user_ratings:
                 log.info(
@@ -971,6 +1017,15 @@ class RatingSystem:
                 del user_ratings[video_id]
                 self._delete_rating(uid, video_id)
         log.info("Removed rating for song: %s", video_id)
+
+    async def delete_user_ratings(self, user_id: str) -> int:
+        """Delete everything stored about one user's ratings and return how many rows there were."""
+        with self._lock:
+            self._user_ratings.pop(user_id, None)
+        deleted = await self._backend.delete_user_ratings_async(user_id)
+        with self._lock:
+            self._erase_user_from_legacy_files(user_id)
+        return deleted
 
     def get_rating(self, video_id: str, user_id: str | None = None) -> SongRating | None:
         """Get rating for a specific song."""

@@ -42,6 +42,7 @@ import socket
 import sqlite3
 import threading
 import time
+import traceback
 import uuid
 import weakref
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
@@ -1872,6 +1873,35 @@ def _without_quoted_content(text: str) -> str:
     return text if match is None else "%s(%d chars left out)" % (text[: match.start()], len(text) - match.start())
 
 
+# What may stay of a Pipecat problem line: the processor or frame it is about, exception
+# types, "file.py:line", the HTTP status and ids. None of these can be something a person said.
+_PIPECAT_PROBLEM_PARTS_RE = re.compile(
+    r"""\A\w+\#\d+ | \b[A-Z]\w*Frame\#\d+
+    | \b[A-Z]\w*(?:Error|Exception|Timeout)\b
+    | \b[\w-]+\.py:\d+\b
+    | \bError\ code:\ [1-5]\d\d\b
+    | \b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b
+    | \b(?:req|call|resp|msg|fc|item|sess|conv)_(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{8,}\b
+    | \bv3:[\w-]{16,}""",
+    re.VERBOSE,
+)
+
+
+def _pipecat_problem_summary(text: str, exception: Any = None) -> str:
+    """Describe a Pipecat warning or error without its free text.
+
+    Errors carry their text without quotes (``exception: {e}``), so there is no
+    mark where private words begin. The line's origin, logged next to this,
+    points at the exact message in Pipecat's source.
+    """
+    parts = _PIPECAT_PROBLEM_PARTS_RE.findall(text)
+    if exception is not None and exception.type is not None:
+        frames = traceback.extract_tb(exception.traceback)
+        place = " at %s:%s" % (Path(frames[-1].filename).name, frames[-1].lineno) if frames else ""
+        parts.append(exception.type.__name__ + place)
+    return " ".join([*parts, "(message of %d chars left out)" % len(text)])
+
+
 def _mask_phone_numbers_in_text(text: str) -> str:
     """Mask phone-like substrings in free-form log text."""
 
@@ -3415,9 +3445,11 @@ def _install_pipecat_loguru_bridge() -> int | None:
             rec = message.record
             level = rec["level"].name
             origin = "%s:%s:%s" % (rec["name"], rec["function"], rec["line"])
-            text = _mask_phone_numbers_in_text(str(rec["message"]).rstrip())
-            if level not in ("ERROR", "CRITICAL"):
-                text = _without_quoted_content(text)
+            text = str(rec["message"]).rstrip()
+            if level in ("WARNING", "ERROR", "CRITICAL"):
+                text = _pipecat_problem_summary(text, rec.get("exception"))
+            else:
+                text = _without_quoted_content(_mask_phone_numbers_in_text(text))
             if level in ("DEBUG", "TRACE"):
                 logger.debug("pipecat| %s - %s", origin, text)
             elif level == "WARNING":
@@ -3434,6 +3466,9 @@ def _install_pipecat_loguru_bridge() -> int | None:
             format="{message}",
             colorize=False,
         )
+        # loguru's own first handler prints every line, uncut, to stderr: the server's container log.
+        with suppress(ValueError):
+            loguru_logger.remove(0)
         _loguru_bridge_installed = True
         logger.info("Pipecat loguru -> Viola logger bridge installed")
         return _loguru_bridge_handler_id

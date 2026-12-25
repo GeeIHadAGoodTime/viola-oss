@@ -388,6 +388,11 @@ async def _build_pipeline(ws: WebSocket, session_id: str, user_id: str):
 
     import os
 
+    from telephony import call_manager
+
+    # Pipecat's own log lines quote what is said; the bridge cuts that out.
+    call_manager._install_pipecat_loguru_bridge()
+
     from pipecat.audio.vad.silero import SileroVADAnalyzer
     from pipecat.pipeline.pipeline import Pipeline
     from pipecat.pipeline.runner import PipelineRunner
