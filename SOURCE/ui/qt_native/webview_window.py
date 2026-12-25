@@ -127,6 +127,9 @@ _FULLSCREEN_HINT_VISIBLE_MS = 3000
 # After the window comes back from the tray or the taskbar, wait this long for
 # it to be on screen before asking the page for a fresh frame.
 _RESTORE_SURFACE_REFRESH_MS = 250
+_SHELL_LOAD_RETRY_MS = 5_000  # an unanswered request for the UI shell is repeated after this
+_SHELL_LOAD_RETRY_MAX_MS = 30_000
+_SHELL_ANSWER_MS = 500
 _SURFACE_BOUNCE_MS = 120
 _FULLSCREEN_HINT_FADE_MS = 180
 _FULLSCREEN_HINT_TOP_MARGIN = 18
@@ -2890,6 +2893,7 @@ class ViolaWebViewWindow(QMainWindow):
         self._force_quit = False
         self._react_ui_loaded = False
         self._react_ui_load_url: str | None = None
+        self._react_ui_load_failed = False
         self._was_maximized_before_fullscreen = False
         self._geometry_before_fullscreen: QRect | None = None
         self._video_fullscreen_active = False
@@ -4294,8 +4298,37 @@ class ViolaWebViewWindow(QMainWindow):
         # does not have to reject that stale token and recover on a retry.
         self._install_or_refresh_credentials_script()
         self._react_ui_load_url = url
+        self._react_ui_load_failed = False
         logger.info("Backend verified ready; loading UI shell from: %s", url)
         self.webview.setUrl(QUrl(url))
+        QTimer.singleShot(_SHELL_LOAD_RETRY_MS, lambda: self._retry_unopened_shell(url, _SHELL_LOAD_RETRY_MS))
+
+    def _retry_unopened_shell(self, url: str, waited_ms: int) -> None:
+        """Ask for the UI shell again until it has loaded.
+
+        In a few percent of fresh starts Chromium drops this first request on
+        its own and reports it a minute later or not at all, which left Viola
+        on its start screen. A page that has begun to open is only slow and is
+        left alone. The document itself says which of the two it is: the view's
+        own ``url()`` already names the new page while nothing has opened.
+        """
+        if self._react_ui_load_url != url:
+            return
+        shown: list = []
+        self.webview.page().runJavaScript("location.href", shown.append)
+
+        def decide() -> None:
+            if self._react_ui_load_url != url:
+                return
+            if self._react_ui_load_failed or shown != [url]:
+                logger.warning("UI shell not opened after %d ms; asking for it again", waited_ms)
+                self._react_ui_load_failed = False
+                self._install_or_refresh_credentials_script()
+                self.webview.setUrl(QUrl(url))
+            wait_ms = min(waited_ms * 2, _SHELL_LOAD_RETRY_MAX_MS)
+            QTimer.singleShot(wait_ms, lambda: self._retry_unopened_shell(url, wait_ms))
+
+        QTimer.singleShot(_SHELL_ANSWER_MS, decide)
 
     def _on_backend_ready(self, bootstrap):
         """Advance from the local loading surface when health checks pass."""
@@ -4324,7 +4357,10 @@ class ViolaWebViewWindow(QMainWindow):
             self._react_ui_load_url = None
             self._on_load_finished(ok=True)
         elif status == QWebEngineLoadingInfo.LoadStatus.LoadFailedStatus:
-            self._react_ui_load_url = None
+            # Still tracked: _retry_unopened_shell asks for the page again. A
+            # cancelled request (-3) is usually the one a newer request replaced.
+            if loading_info.errorCode() != -3:
+                self._react_ui_load_failed = True
             self._on_load_finished(ok=False)
 
     def _build_shell_url(self) -> str:
@@ -4545,7 +4581,7 @@ class ViolaWebViewWindow(QMainWindow):
             )
         else:
             self._react_ui_loaded = False
-            logger.error("Failed to load React UI - will reload when backend is ready")
+            logger.error("Failed to load React UI; it will be asked for again")
 
     # ------------------------------------------------------------------
     # Video overlay control

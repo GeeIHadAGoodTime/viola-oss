@@ -11,9 +11,11 @@ from __future__ import annotations
 import importlib.util
 import os
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -59,6 +61,9 @@ class MainWindowBehaviourTests(unittest.TestCase):
     def test_window_follows_a_change_to_a_small_screen(self):
         _run("small_screen")
 
+    def test_a_page_that_never_opened_is_asked_for_again(self):
+        _run("lost_page")
+
     def test_slow_start_keeps_waiting_and_opens_by_itself(self):
         _run("slow_start")
 
@@ -100,7 +105,7 @@ def _worker(case: str) -> None:
 
 def _case_typing(app, module, spin) -> None:
     import threading
-    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     from PySide6.QtCore import Qt, QUrl
     from PySide6.QtTest import QTest
@@ -118,7 +123,8 @@ def _case_typing(app, module, spin) -> None:
         def log_message(self, *args):
             pass
 
-    server = HTTPServer(("127.0.0.1", 0), Page)
+    # Threading: Chromium also opens a spare connection that would block a plain HTTPServer.
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Page)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
     # The start screen, then the app's own page over HTTP, as at a real start.
@@ -161,7 +167,10 @@ def _case_typing(app, module, spin) -> None:
 
 def _case_fullscreen(app, module, spin) -> None:
     screen = app.primaryScreen().availableGeometry()
-    normal = (screen.x() + 40, screen.y() + 40, screen.width() - 200, screen.height() - 150)
+    # Never smaller than the window may be: it would grow past the edge of a 1024 pixel wide screen.
+    smallest = module.minimum_size_for(screen.getRect())
+    width, height = max(smallest[0], screen.width() - 200), max(smallest[1], screen.height() - 150)
+    normal = (screen.right() + 1 - width, screen.bottom() + 1 - height, width, height)
     for maximized in (True, False):
         module.save_window_state(normal, maximized)
         window = module.ViolaWebViewWindow(port=59999)
@@ -213,6 +222,83 @@ def _case_small_screen(app, module, spin) -> None:
     screen.availableGeometryChanged.emit(full)
     spin(200)
     assert window.minimumSize().toTuple() == module.minimum_size_for(full.getRect())
+
+
+def _case_lost_page(app, module, spin) -> None:
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    asked = []
+    slow = threading.Event()
+
+    class Page(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/favicon.ico":
+                asked.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b"<body>opened" + b" " * 70000)
+            self.wfile.flush()
+            if slow.is_set():
+                time.sleep(3)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    module._SHELL_LOAD_RETRY_MS = 1000
+
+    def opened(window) -> bool:
+        for _ in range(200):
+            if window._react_ui_loaded:
+                return True
+            spin(50)
+        return False
+
+    # Dropped before it reached the server, with no failure to react to. The view
+    # still names the new page, as it does when Chromium drops the request itself.
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    window = module.ViolaWebViewWindow(port=server.server_port)
+    window.show()
+    spin(300)
+    window._load_react_ui()
+    window.webview.stop()
+    real_url = window.webview.url
+    window.webview.url = lambda: module.QUrl(window._react_ui_load_url or real_url())
+    assert opened(window), "a dropped first request left the start screen up"
+    spin(2500)
+    assert len(asked) == 1, f"asked {len(asked)} times for a page that had opened"
+
+    # Refused, then available.
+    window._react_ui_loaded = False
+    window._react_ui_load_url = None
+    window.webview.setHtml("start screen")
+    spin(300)
+    with socket.socket() as unused:  # a new port: Chromium keeps a spare connection to the old one
+        unused.bind(("127.0.0.1", 0))
+        window.port = unused.getsockname()[1]
+    window._load_react_ui()
+    for _ in range(300):
+        if window._react_ui_load_failed:
+            break
+        spin(50)
+    assert window._react_ui_load_failed, "the refused request was not reported"
+    server = ThreadingHTTPServer(("127.0.0.1", window.port), Page)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    assert opened(window), "a refused first request left the start screen up"
+
+    # Opened but slow to finish: not asked for a second time.
+    window._react_ui_loaded = False
+    window._react_ui_load_url = None
+    window.webview.setHtml("start screen")
+    spin(300)
+    asked.clear()
+    slow.set()
+    window._load_react_ui()
+    assert opened(window), "the slow page never finished"
+    assert len(asked) == 1, f"a slow page was asked for {len(asked)} times"
 
 
 def _start_with_backend(module, start_backend, **policy):
