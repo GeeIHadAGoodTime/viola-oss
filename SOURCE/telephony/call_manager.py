@@ -134,6 +134,7 @@ from telephony.precall_planner import (  # noqa: E402 - customer privacy bootstr
     plan_phone_call_prerequisites,
 )
 from telephony.recording_storage import RecordingStorage, create_recording_storage  # noqa: E402 - customer privacy bootstrap precedes application imports
+from telephony.hosted_stt import hosted_transcribe_pcm  # noqa: E402 - customer privacy bootstrap precedes application imports
 from telephony.remote_voice import maybe_remote_first_kokoro, remote_transcribe_pcm  # noqa: E402 - customer privacy bootstrap precedes application imports
 from telephony.telnyx_dial_response import telnyx_dial_call_control_id  # noqa: E402 - customer privacy bootstrap precedes application imports
 from telephony.usage import company_phone_billing_available, get_phone_billing  # noqa: E402 - customer privacy bootstrap precedes application imports
@@ -1100,7 +1101,17 @@ def _phone_stt_download_root(*, cache_root: Path | None = None) -> Path:
 def _load_phone_stt_model(model_name: str, device: str, compute_type: str) -> Any:
     from faster_whisper import WhisperModel
 
+    from voice.transcription.whisper_model_cache import baked_root, snapshot_present
+
     configure_environment()
+    # A model baked into the cloud image loads offline. Without it the first call
+    # after a fresh start downloads ~460 MB before it can hear anyone.
+    baked = baked_root()
+    cache: dict[str, Any] = (
+        {"download_root": str(baked), "local_files_only": True}
+        if snapshot_present(baked, model_name)
+        else {"download_root": str(_phone_stt_download_root())}
+    )
     # cpu_threads is passed explicitly (not just via OMP_NUM_THREADS setdefault)
     # because another component may have exported OMP_NUM_THREADS first, and the
     # OpenMP runtime reads it only once per process. Ignored on CUDA devices.
@@ -1109,7 +1120,7 @@ def _load_phone_stt_model(model_name: str, device: str, compute_type: str) -> An
         device=device,
         compute_type=compute_type,
         cpu_threads=_phone_stt_cpu_threads(),
-        download_root=str(_phone_stt_download_root()),
+        **cache,
     )
 
 
@@ -6861,6 +6872,8 @@ class CallManager:
             cost_metrics_collector = CostMetricsCollector(cost_tracker)
             tts_usage_collector = TTSUsageCollector(cost_tracker)
             record._cost_tracker = cost_tracker
+            if hasattr(stt, "on_hosted_audio"):
+                stt.on_hosted_audio = cost_tracker.add_stt_usage
 
             # --- Hold mode handler (mutes STT during business hold music) ---
             import telnyx
@@ -8449,7 +8462,12 @@ class CallManager:
                 WhisperSTTService as BaseWhisperSTTService,
             )
 
+        openai_api_key = self.config.openai_api_key
+
         class _SharedPhoneWhisperSTTService(BaseWhisperSTTService):
+            # Set to the call's cost tracker once it exists (hosted path only).
+            on_hosted_audio: Any = None
+
             def __init__(
                 self,
                 *args,
@@ -8493,6 +8511,20 @@ class CallManager:
                     await self.start_processing_metrics()
                 await asyncio.to_thread(self._stt_call_lock.acquire)
                 try:
+                    # Hosted transcription (VIOLA_PHONE_STT_HOSTED_MODEL, default
+                    # off). Any failure returns None and the paths below run.
+                    hosted_text = await asyncio.to_thread(
+                        hosted_transcribe_pcm,
+                        audio,
+                        self.sample_rate,
+                        api_key=openai_api_key,
+                        language=self._settings.language,
+                        prompt=initial_prompt,
+                        on_billed_seconds=self.on_hosted_audio,
+                    )
+                    if hosted_text is not None:
+                        _maybe_capture_phone_stt_input(audio, self.sample_rate, hosted_text)
+                        return hosted_text
                     # Remote GPU voice endpoint (VIOLA_PHONE_VOICE_REMOTE_ENABLED,
                     # default off). Runs the SAME model/options server-side; any
                     # failure/timeout returns None and the local path below runs
@@ -8810,6 +8842,7 @@ class CallManager:
             return
 
         from telephony.cost_tracker import estimate_phone_carrier_cost_usd, estimate_phone_gpu_cost_usd
+        from telephony.hosted_stt import estimate_hosted_stt_cost_usd
         from telephony.remote_voice import phone_voice_remote_enabled
 
         telnyx_cost = estimate_phone_carrier_cost_usd(record.duration_seconds, record.phone_number)
@@ -8842,7 +8875,10 @@ class CallManager:
         )
         tts_cost = estimate_phone_tts_cost_usd(self.config.tts_provider, len(assistant_text))
 
-        record.estimated_cost_usd = telnyx_cost + llm_cost + tts_cost + gpu_cost
+        # No tracker, so no measured audio: at most the whole call was transcribed.
+        stt_cost = estimate_hosted_stt_cost_usd(record.duration_seconds)
+
+        record.estimated_cost_usd = telnyx_cost + llm_cost + stt_cost + tts_cost + gpu_cost
         record.estimated_carrier_cost_usd = telnyx_cost
 
         logger.info(
