@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "75b839ea224589ebcfc7a2d4bfa2ccfdda3346d4",
-  "sha256": "1847557affce42fd0c2ce03b6ffe66b5f68139b434e5bd78892d9682e412dec5",
+  "revision": "94adb1f2c9d07d7e485a0c0ca0dd6cf8d2e0ba9b",
+  "sha256": "58c54e8ebeceb4aad26af43daa6d010c30496a552f6637c2cf6eb880b0741911",
   "files": [
     {
       "path": ".env.example",
@@ -5135,8 +5135,8 @@
     },
     {
       "path": "services/outbound_provider_registry.py",
-      "sha256": "a3df5aed81f9bba1aa7be125a0d5efb6ad2fd861c81c4903b6c435bfab584c1d",
-      "bytes": 51920
+      "sha256": "a59c53d62fb5c27345ad5c9ef1e621bcef6f83a138c5fecbfb54e636e0506bc2",
+      "bytes": 51959
     },
     {
       "path": "services/persistence/__init__.py",
@@ -5805,8 +5805,8 @@
     },
     {
       "path": "telephony/call_manager.py",
-      "sha256": "d419a39f53f4a620977a91f5215b0ffffc8aa68811e0f9acebba65d83e7a6558",
-      "bytes": 408404
+      "sha256": "f1b5e1fbb891cfe9346d527f60ebff282feb9b76ebcafdaaafbd297851ec0dc2",
+      "bytes": 410256
     },
     {
       "path": "telephony/call_queue.py",
@@ -5845,8 +5845,8 @@
     },
     {
       "path": "telephony/cost_tracker.py",
-      "sha256": "5af2768297661aac97bfa803795b5b91beeee17669a72bfa4f3915cf9aa707a6",
-      "bytes": 21476
+      "sha256": "1000acee373c93b23adea32a315a9094ce4732f14c5948355a5d64cbad68233c",
+      "bytes": 21792
     },
     {
       "path": "telephony/disclosure_playback_marker.py",
@@ -5887,6 +5887,11 @@
       "path": "telephony/hold_handler.py",
       "sha256": "e1669adcbb7ff0f0c15b2aef5d850f0fcd806b258852b7061fa755637ca9326d",
       "bytes": 6369
+    },
+    {
+      "path": "telephony/hosted_stt.py",
+      "sha256": "e15e969366d00bb0a75a49b2bb98cbbdc7681b197eaaf929a695077d888ce012",
+      "bytes": 5892
     },
     {
       "path": "telephony/language_handler.py",
@@ -10600,7 +10605,7 @@
     },
     {
       "path": "ui/react-app/src/auth/legalVersions.js",
-      "sha256": "1aa85465ac060296419b33d4714ed5d497d4174cbd1caf67c54ee9bd9d2ccd29",
+      "sha256": "0e78e46e9cb5ce82e17866615f9a808ff9dfb2f1973de658fd532ef4da060e11",
       "bytes": 237
     },
     {
