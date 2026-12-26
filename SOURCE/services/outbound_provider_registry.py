@@ -172,6 +172,7 @@ _DECLARATIONS = {
             "telephony/call_manager.py",
             "telephony/post_call_actions.py",
             "telephony/phone_simulator.py",
+            "telephony/hosted_stt.py",
             "telephony/traced_openai_llm_service.py",
             "telephony/traced_openai_responses_llm_service.py",
             "ui/api/routes/voice_session.py",
