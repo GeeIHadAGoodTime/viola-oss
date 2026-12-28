@@ -10,6 +10,12 @@ the normal turn strategy accepting the speech as a real turn, is the whole test:
 wording is looked at. Her own echo never qualifies, because the turn strategy drops it,
 and the tail of a greeting never qualifies, because it began before her message.
 
+Timing cannot settle one case: someone who picks up after the greeting was judged a
+recording but before her message starts. On call d9636538 the line said "forwarded to
+voicemail", then Jay said "Hello?", and she played him the whole message. Speech in that
+gap may equally be more greeting, so the same model that judged the greeting is asked.
+Her message waits for the answer.
+
 The watch also holds the hangup. After the message has played it listens for a short
 window, and she only hangs up if nobody answered.
 
@@ -51,6 +57,8 @@ VOICEMAIL_ANSWER_WINDOW_SECS = 4.0
 # here, so a slow transcript cannot lose the person.
 VOICEMAIL_ANSWER_MAX_WAIT_SECS = 9.0
 _POLL_SECS = 0.1
+# Her message waits for this answer, so it is bounded. No answer means a recording.
+PICKUP_CHECK_MAX_SECS = 2.5
 
 
 class VoicemailAnswerWatch(FrameProcessor if PIPECAT_AVAILABLE else object):  # type: ignore[misc]
@@ -61,6 +69,8 @@ class VoicemailAnswerWatch(FrameProcessor if PIPECAT_AVAILABLE else object):  # 
         call_record: Any,
         *,
         on_live_answer: Callable[[], Awaitable[None]],
+        is_live_person: Callable[[str, str], Awaitable[bool]] | None = None,
+        on_pickup: Callable[[str], Awaitable[None]] | None = None,
         window_secs: float = VOICEMAIL_ANSWER_WINDOW_SECS,
         max_wait_secs: float = VOICEMAIL_ANSWER_MAX_WAIT_SECS,
     ) -> None:
@@ -68,6 +78,10 @@ class VoicemailAnswerWatch(FrameProcessor if PIPECAT_AVAILABLE else object):  # 
             super().__init__()
         self._record = call_record
         self._on_live_answer = on_live_answer
+        self._is_live_person = is_live_person
+        self._on_pickup = on_pickup
+        self._heard: list[str] = []
+        self._pickup_checks: set[asyncio.Task[None]] = set()
         self._window_secs = window_secs
         self._max_wait_secs = max_wait_secs
         self._bot_speaking = False
@@ -103,7 +117,49 @@ class VoicemailAnswerWatch(FrameProcessor if PIPECAT_AVAILABLE else object):  # 
                 self._latest_transcript_speech_at = (
                     self._untranscribed_speech.popleft() if self._untranscribed_speech else None
                 )
+                self._consider_pickup(str(getattr(frame, "text", "") or "").strip())
         await self.push_frame(frame, direction)
+
+    @property
+    def checking_pickup(self) -> bool:
+        """True while it is being decided whether a person just picked up."""
+        return bool(self._pickup_checks)
+
+    def _consider_pickup(self, text: str) -> None:
+        if not text or self.answered:
+            return
+        before = " ".join(self._heard)
+        self._heard.append(text)
+        if self._is_live_person is None or not self._record.voicemail_detected:
+            return
+        if self.latest_speech_answers_message():
+            return  # Timing already settles it.
+        task = asyncio.create_task(self._check_pickup(before, text), name="phone-voicemail-pickup-check")
+        self._pickup_checks.add(task)
+        task.add_done_callback(self._pickup_checks.discard)
+
+    async def _check_pickup(self, before: str, text: str) -> None:
+        try:
+            person = await asyncio.wait_for(self._is_live_person(before, text), timeout=PICKUP_CHECK_MAX_SECS)
+        except TimeoutError:
+            logger.warning("Call %s: pickup check timed out; still a recording", getattr(self._record, "call_id", ""))
+            return
+        if not person or self.answered or not self._record.voicemail_detected:
+            return
+        self._answered.set()
+        logger.info(
+            "Call %s: a person picked up during the voicemail greeting; carrying on the call",
+            getattr(self._record, "call_id", ""),
+        )
+        await self._on_live_answer()
+        if self._on_pickup is not None:
+            await self._on_pickup(text)
+
+    async def cleanup(self) -> None:
+        for task in list(self._pickup_checks):
+            task.cancel()
+        if PIPECAT_AVAILABLE:
+            await super().cleanup()
 
     def note_voicemail_mode(self) -> None:
         """Her voicemail message is playing from now, if she is speaking."""

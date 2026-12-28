@@ -113,6 +113,19 @@ A real business offering a time, asking a question, or transferring the call is 
     + 'Respond with ONLY "CONVERSATION" if a person answered, or "VOICEMAIL" if it\'s an automated voicemail/recording.'
 )
 
+# Asked about speech that follows a voicemail greeting, before her message has started.
+# Unsure means RECORDING: she leaves her message, and anyone who speaks during it is
+# still noticed. The other way round, she would hold a conversation with a recording.
+VOICEMAIL_PICKUP_PROMPT = (
+    "An outbound phone call was answered by a voicemail recording. More speech then came down the line. "
+    "Phones can hand the call to the person while the recording is still playing. Decide who said the NEW speech.\n\n"
+    "RECORDING: it continues or ends the greeting, gives voicemail instructions (leave a message, at the tone, "
+    "press a key, the person is unavailable), or is a carrier announcement.\n"
+    "PERSON: it is what someone says when they pick up a phone or talk to a caller, for example "
+    '"Hello?", "Hi, who is this?", "Yeah, I\'m here", or their own or their business name as an answer.\n\n'
+    'If it could be either, answer RECORDING. Respond with ONLY "PERSON" or "RECORDING".'
+)
+
 
 class VoicemailDetectionHandler(FrameProcessor if PIPECAT_AVAILABLE else object):  # type: ignore[misc]
     """Publish raw Telnyx AMD context without classifying recipient transcript text."""
@@ -397,6 +410,49 @@ class PipecatVoicemailDetectionHandler:
         record._pending_end_call = None
         record.voicemail_no_message_left = False
         self._response_gate.reopen_for_conversation()
+
+    async def speech_is_live_person(self, heard_before: str, new_speech: str) -> bool:
+        """Whether *new_speech*, heard after a voicemail greeting, is a person picking up."""
+        from pipecat.processors.aggregators.llm_context import LLMContext
+
+        try:
+            raw = await self._classifier_llm.run_inference(
+                LLMContext(
+                    messages=[
+                        {
+                            "role": "user",
+                            "content": "Heard before: %s\nNEW speech: %s" % (heard_before or "(nothing)", new_speech),
+                        }
+                    ]
+                ),
+                system_instruction=VOICEMAIL_PICKUP_PROMPT,
+                max_tokens=16,
+            )
+        except Exception as exc:  # noqa: BLE001, RUF100 - any failure means: leave the message as before
+            logger.warning("Call %s: pickup check failed; still a recording: %s", self._record.call_id, exc)
+            return False
+        return "PERSON" in str(raw or "").upper()
+
+    async def resume_with_live_person(self, their_words: str) -> None:
+        """Drop the message she was about to leave and answer the person instead."""
+        interrupt = getattr(self._context_frame_target, "broadcast_interruption", None)
+        if callable(interrupt):
+            await interrupt()
+        notice = "\n".join(
+            [
+                "phone_event: person_picked_up",
+                "call_state: live_conversation",
+                "voicemail_message_played: false",
+                "A person picked up before the voicemail message started, so they have heard nothing from you yet. "
+                "Greet them and carry on the call normally.",
+            ]
+        )
+        await self._push_context_frame(
+            LLMMessagesAppendFrame(
+                messages=[{"role": "system", "content": notice}, {"role": "user", "content": their_words}],
+                run_llm=True,
+            )
+        )
 
     def recording_talking_over_message(self) -> bool:
         """True when far-end speech right now is the recording talking over her message.

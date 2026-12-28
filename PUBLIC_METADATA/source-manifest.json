@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "3ebd3fe9e1812274593d2f8e65dc9480eaeb1528",
-  "sha256": "241a5e08f7aa7675229f57cb4b835ad2d74402dbfa2f53664b3ae98a16fb9ca8",
+  "revision": "551d0888d442faa47b9aef3474e20067a5913bdd",
+  "sha256": "8d3ee2616884243804db8fbf3a25e21a92410dc178e621c911127b8865896780",
   "files": [
     {
       "path": ".env.example",
@@ -5805,8 +5805,8 @@
     },
     {
       "path": "telephony/call_manager.py",
-      "sha256": "320e02a0960a2323b9fdd45327668830d6576d992457284ee6cc90077aeeae46",
-      "bytes": 411152
+      "sha256": "ad4d4b90d74dfbc665569475cc0345b6a659fee832a6fd2dc2b75f7e78ca1575",
+      "bytes": 414896
     },
     {
       "path": "telephony/call_queue.py",
@@ -5850,8 +5850,8 @@
     },
     {
       "path": "telephony/disclosure_playback_marker.py",
-      "sha256": "627786b0d438cbb375c91d26be571abfe0d3f42d6ee5bb05245a640df711626a",
-      "bytes": 3042
+      "sha256": "3588f4e11675b3e0cfc81580239ab03e014f119cc091dedef96bdc543696de85",
+      "bytes": 3223
     },
     {
       "path": "telephony/disclosure_text.py",
@@ -5860,8 +5860,8 @@
     },
     {
       "path": "telephony/disclosure_watchdog.py",
-      "sha256": "c0076a3b22a6de762443d63d62719cf6b959153ba895ae96271e0abf768151be",
-      "bytes": 7891
+      "sha256": "f5c9432d5910b2888d821a5ad3d5b275c586d4a7fa452caebd5d080536e93e23",
+      "bytes": 8686
     },
     {
       "path": "telephony/end_call_gate.py",
@@ -5879,9 +5879,19 @@
       "bytes": 4280
     },
     {
+      "path": "telephony/far_end_speech.py",
+      "sha256": "f5746ef9302c50ae6d61d3989ecd42c1748ca06e32be666f07e00da16f2e4593",
+      "bytes": 6893
+    },
+    {
       "path": "telephony/file_watcher_receptionist.py",
       "sha256": "eda7d5c89842302a842ce7ddd49735ec82a03405323b8ff1759df7d0326add5c",
       "bytes": 8252
+    },
+    {
+      "path": "telephony/first_phrase_aggregator.py",
+      "sha256": "da2ee9d8bf35091a300c2f0f5cebe91f2da286c479e046032fc5971da171bba0",
+      "bytes": 2450
     },
     {
       "path": "telephony/hold_handler.py",
@@ -5910,8 +5920,8 @@
     },
     {
       "path": "telephony/loopback_phone_call_session.py",
-      "sha256": "1e4a45da6f62045c1aa92eb968da9919f4c660e0f3f6e94fad762e598d794a3f",
-      "bytes": 124749
+      "sha256": "f6b09326a39c9418d977bdc611a9e2907367cc9f1814a96a508a4a93db9446cd",
+      "bytes": 125101
     },
     {
       "path": "telephony/loopback_transport.py",
@@ -5965,8 +5975,8 @@
     },
     {
       "path": "telephony/phone_latency_trace.py",
-      "sha256": "2bfe3d5483a918202c960a866b42041f833e079a9977da4c9a4172522a239f41",
-      "bytes": 28425
+      "sha256": "6c256b1d3ebab438cd41beef08f1bee2b3eb77e88b33e81e654349b1d54217b2",
+      "bytes": 28752
     },
     {
       "path": "telephony/phone_mode.py",
@@ -5990,8 +6000,8 @@
     },
     {
       "path": "telephony/phone_stt_background.py",
-      "sha256": "f1cf1cd315b6475019d8242c85d92bf5526cfe6a3ac3f6281e1c49536cdf0e3c",
-      "bytes": 2353
+      "sha256": "bc5bf76fd5548094f061cf384e929a828d8c276c674a8eb73c50e4511995a811",
+      "bytes": 2515
     },
     {
       "path": "telephony/phone_stt_options.py",
@@ -6085,8 +6095,8 @@
     },
     {
       "path": "telephony/traced_openai_responses_llm_service.py",
-      "sha256": "69f59ab5dd338971d927beb7824bf3eb4cf390818146469de01a90b629e776ff",
-      "bytes": 49262
+      "sha256": "a5a186e4fbb4359cf9a76624d37e282f0ed3fcda0b8bdf3594fc33cca98d8e0a",
+      "bytes": 49832
     },
     {
       "path": "telephony/transcription_observer.py",
@@ -6120,13 +6130,13 @@
     },
     {
       "path": "telephony/voicemail_answer_watch.py",
-      "sha256": "be0b53d0b0ebf640c16539ba39f5ca9eb7c8d4332a7f0c35de82ad2b5fd8c198",
-      "bytes": 6440
+      "sha256": "bc55ac24d1d68b4c3424f536812190d38a282063d10dc2bd8c00b05b5419f1d0",
+      "bytes": 9052
     },
     {
       "path": "telephony/voicemail_detection.py",
-      "sha256": "8eecd2e1ba41b1c287a7c560996965e8909e5257fe032bb254256e6f3854a36d",
-      "bytes": 46536
+      "sha256": "9875818075db63e61603c5ea8a0771dbc6fb3a43de7e4987a8c221fcdcf101c0",
+      "bytes": 49519
     },
     {
       "path": "tests/customer_speech/test_real_cjk_pronunciation.py",

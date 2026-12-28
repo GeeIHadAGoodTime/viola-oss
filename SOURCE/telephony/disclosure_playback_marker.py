@@ -44,6 +44,11 @@ class DisclosurePlaybackMarker(FrameProcessor if PIPECAT_AVAILABLE else object):
         self._marked = False
 
     @property
+    def audio_reached_the_line(self) -> bool:
+        """True once any audio of a reply carrying the notice went out."""
+        return self._saw_confirmed_tts_audio
+
+    @property
     def playback_marked(self) -> bool:
         return self._marked
 

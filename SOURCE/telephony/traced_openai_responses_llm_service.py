@@ -840,6 +840,14 @@ class TracedOpenAIResponsesLLMService(OpenAIResponsesLLMService):
                                 "arguments": "",
                             }
                             current_arguments[item_id] = ""
+                            # Her words are complete once she moves on to an action, so
+                            # say them now instead of after the action's arguments.
+                            if not final_answer_spoke:
+                                for deltas in commentary_buffer.values():
+                                    for delta_text in deltas:
+                                        spoken_text.append(delta_text)
+                                        await self._push_llm_text(delta_text)
+                                commentary_buffer.clear()
                         elif getattr(item, "type", None) == "message":
                             # Record the message item's phase so the text-delta handler
                             # above can route this item's deltas. phase is populated at
