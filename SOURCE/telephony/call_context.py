@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo as _ZoneInfo, ZoneInfoNotFoundError as _ZoneInfoNo
 from config import defaults
 from services.conversation.frame_rendering import render_for_openai_responses
 from services.llm.prompts import append_system_text, build_provider_prompt_bundle
-from telephony.call_disclosures import build_call_identity_sentence
+from telephony.call_disclosures import build_call_identity_sentence, owner_name_is_unknown
 from telephony.disclosure_text import expected_disclosure_sentence
 
 
@@ -114,6 +114,8 @@ def _clean_text(value: object, fallback: str = "") -> str:
 def truthful_identity_answer(caller_name: str) -> str:
     """Return the canonical reactive AI-identity answer for phone calls."""
 
+    if owner_name_is_unknown(caller_name):
+        return "Yes, I'm an automated assistant calling on someone's behalf."
     caller = _clean_text(caller_name, "the user")
     return "Yes, I'm an automated assistant calling on %s's behalf." % caller
 
@@ -180,6 +182,14 @@ def build_phone_call_context(
     lines = [
         "<PHONE_CALL>",
         "caller_name: %s" % caller,
+        *(
+            [
+                "The person you are calling for has not saved a name, so 'the user' is only an internal label. "
+                "Never say 'the user' to the recipient: say 'the person I'm calling for'."
+            ]
+            if owner_name_is_unknown(caller)
+            else []
+        ),
         "task: %s" % call_task,
         "Resolve relative day-of-week references against TODAY from the volatile phone context. If the recipient says 'Tuesday' without further context, it means the next upcoming Tuesday from TODAY (or TODAY itself if TODAY is Tuesday and a same-day slot is being discussed). Use TODAY as the anchor for any ISO date you write into a tool argument.",
         "Resolve relative clock questions against CURRENT_TIME from the volatile phone context. If the recipient asks what time it is, what time it is right now, or any similar current-time question, answer directly from CURRENT_TIME; do not call tools or shell commands only to discover the current time.",

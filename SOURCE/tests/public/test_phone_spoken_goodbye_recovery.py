@@ -88,7 +88,7 @@ def _load_namespace():
     }, namespace)
     _execute_nodes("telephony/call_tools.py", {
         "END_CALL_MIN_DURATION_SECONDS", "_LatchedEndCall", "fire_latched_end_call_if_pending",
-        "cancel_latched_end_call", "make_end_call_handler", "_current_end_call_response_has_spoken_text",
+        "cancel_latched_end_call", "make_end_call_handler", "_end_call_marker", "_current_end_call_response_has_spoken_text",
         "_function_result_properties", "_continue_llm_function_result_properties", "_no_llm_function_result_properties",
         "_SPOKEN_CLOSE_COURTESY", "_SPOKEN_CLOSE_FAREWELL", "_ASSISTANT_SPOKEN_CLOSE_RE",
         "_RECIPIENT_SPOKEN_CLOSE_RE", "_is_terminal_spoken_close", "_has_adjacent_spoken_close",

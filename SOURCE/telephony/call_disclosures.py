@@ -57,7 +57,17 @@ def normalize_call_text(text: str) -> str:
     return _SPACE_RE.sub(" ", str(text or "").replace("\u2019", "'")).strip().lower()
 
 
+def owner_name_is_unknown(caller_name: str) -> bool:
+    """True when the owner saved no name, so the slot holds the internal placeholder."""
+    return _clean_caller_name(caller_name).casefold() == "the user"
+
+
 def build_call_identity_sentence(caller_name: str, *, announce_ai_on_calls: bool) -> str:
+    if owner_name_is_unknown(caller_name):
+        # "Calling for the user" was spoken to real people on the first live calls.
+        if announce_ai_on_calls:
+            return "Hi, this is Viola, an automated assistant calling on someone's behalf."
+        return "Hi, this is Viola, calling on someone's behalf."
     caller = _clean_caller_name(caller_name)
     if announce_ai_on_calls:
         return "Hi, this is Viola, %s's automated assistant." % caller
