@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "551d0888d442faa47b9aef3474e20067a5913bdd",
-  "sha256": "8d3ee2616884243804db8fbf3a25e21a92410dc178e621c911127b8865896780",
+  "revision": "faa6902a9781714dd8a5def053f8483dbc55b6cf",
+  "sha256": "288a6d348359478ceba99ae2600146ab7f938465df2c3da7a5a70c44b8da0d61",
   "files": [
     {
       "path": ".env.example",
@@ -525,8 +525,8 @@
     },
     {
       "path": "auth/audit.py",
-      "sha256": "985f00aefa88cfc4a32f2fb2cc4c63bc96fee4a939518c6cc13d4ec1085de920",
-      "bytes": 32787
+      "sha256": "d1f6a3043534aa3af31b0225e6360a2faaa4dab940986a641bab7fc30a8d0bbc",
+      "bytes": 32950
     },
     {
       "path": "auth/csrf.py",
@@ -5805,8 +5805,8 @@
     },
     {
       "path": "telephony/call_manager.py",
-      "sha256": "ad4d4b90d74dfbc665569475cc0345b6a659fee832a6fd2dc2b75f7e78ca1575",
-      "bytes": 414896
+      "sha256": "098a6dcb2ac60b01ba04b861bb3fe34fb93ccbdad8943a3c6541dda3a4df9b35",
+      "bytes": 415033
     },
     {
       "path": "telephony/call_queue.py",
@@ -5880,8 +5880,8 @@
     },
     {
       "path": "telephony/far_end_speech.py",
-      "sha256": "f5746ef9302c50ae6d61d3989ecd42c1748ca06e32be666f07e00da16f2e4593",
-      "bytes": 6893
+      "sha256": "85bc5907ac38bf54508bcc544f178df300319889b163189a12d0bb058af618ef",
+      "bytes": 8467
     },
     {
       "path": "telephony/file_watcher_receptionist.py",
@@ -5920,8 +5920,8 @@
     },
     {
       "path": "telephony/loopback_phone_call_session.py",
-      "sha256": "f6b09326a39c9418d977bdc611a9e2907367cc9f1814a96a508a4a93db9446cd",
-      "bytes": 125101
+      "sha256": "7ef67c3932ac756d282210bcc12fd262fff2519543aa0442a7e93ed54f759c9f",
+      "bytes": 125236
     },
     {
       "path": "telephony/loopback_transport.py",
@@ -5990,8 +5990,8 @@
     },
     {
       "path": "telephony/phone_self_echo_guard.py",
-      "sha256": "f475fd495c272e520ad12f83be999542dee352b8546ff9d1031c4d678f5058f1",
-      "bytes": 22068
+      "sha256": "4c39404d0368ffbe8755d2e3aa39d93d92fd921f124d3a3a65dc729fdf8e649d",
+      "bytes": 22382
     },
     {
       "path": "telephony/phone_simulator.py",
