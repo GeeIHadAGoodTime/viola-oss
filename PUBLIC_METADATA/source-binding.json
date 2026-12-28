@@ -30,10 +30,10 @@
   },
   "schema_version": 1,
   "source_manifest": "source-manifest.json",
-  "source_manifest_sha256": "717b1c4186c0bfefc8d3ad060bd7ebc2fda6745ef0bc7a4ace038c9e0272d0ae",
-  "source_tree_sha256": "1847557affce42fd0c2ce03b6ffe66b5f68139b434e5bd78892d9682e412dec5",
-  "source_file_count": 2853,
-  "source_revision": "75b839ea224589ebcfc7a2d4bfa2ccfdda3346d4",
+  "source_manifest_sha256": "3bf3788ecbc1cdf998ff5063205d7837fd3b19cd1560186bef5efe8f2b4dffcd",
+  "source_tree_sha256": "58c54e8ebeceb4aad26af43daa6d010c30496a552f6637c2cf6eb880b0741911",
+  "source_file_count": 2854,
+  "source_revision": "94adb1f2c9d07d7e485a0c0ca0dd6cf8d2e0ba9b",
   "comparison_public_revision": "ecab2772465fcc89ae6645b028af1c2273b9199f",
   "changed_source_paths": [
     "LICENSES/SPEECH_COMPONENT_NOTICES.md",
@@ -291,6 +291,7 @@
     "telephony/cost_tracker.py",
     "telephony/disclosure_watchdog.py",
     "telephony/end_call_hangup.py",
+    "telephony/hosted_stt.py",
     "telephony/openai_chat.py",
     "telephony/phone_mode.py",
     "telephony/phone_self_echo_guard.py",
@@ -712,7 +713,7 @@
     "historical_inventory_limits": "This renderer correction changes no dependency or workflow inputs. All six retained SBOMs and their complete status objects stay historical and unchanged; no current installed inventory qualification is claimed."
   },
   "qualification": {
-    "source_commit": "75b839ea224589ebcfc7a2d4bfa2ccfdda3346d4",
+    "source_commit": "94adb1f2c9d07d7e485a0c0ca0dd6cf8d2e0ba9b",
     "kind": "phone disclosure first and voicemail turn guard"
   },
   "historical_bindings": [

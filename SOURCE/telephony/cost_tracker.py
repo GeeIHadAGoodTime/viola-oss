@@ -20,6 +20,7 @@ from dataclasses import dataclass
 
 from core.logging_config import get_logger
 from services.llm.pricing import calculate_cost_usd
+from telephony.hosted_stt import estimate_hosted_stt_cost_usd, hosted_stt_model
 
 logger = get_logger(__name__)
 
@@ -151,10 +152,12 @@ def estimate_phone_call_reservation_cents(
     """Worst case of one call, reserved before dialing (Jay, 2026-11-12).
 
     The dearest carrier rate for the full allowed duration with streaming,
-    surcharge and AMD, plus the GPU worst case when the GPU voice path is on,
+    surcharge and AMD, plus the whole call transcribed when hosted transcription
+    is on, plus the GPU worst case when the GPU voice path is on,
     plus paid TTS. The call's own model requests reserve their own holds.
     """
     cost = estimate_phone_carrier_cost_usd(duration_seconds, worst_case=True)
+    cost += estimate_hosted_stt_cost_usd(duration_seconds)
     if gpu_voice:
         cost += estimate_phone_gpu_cost_usd(duration_seconds)
     cents = math.ceil(cost * 100) + estimate_phone_tts_reservation_cents(tts_provider, duration_seconds)
@@ -306,8 +309,8 @@ class CostTracker:
         # LLM cost from actual tokens - pricing from services.llm.pricing (single source of truth)
         llm_cost = calculate_cost_usd(self._llm_model, self._prompt_tokens, self._completion_tokens)
 
-        # STT: $0 for local Whisper
-        stt_cost = 0.0
+        # STT: the audio sent to the hosted model; $0 for local Whisper
+        stt_cost = estimate_hosted_stt_cost_usd(self._stt_audio_seconds)
 
         tts_cost = estimate_phone_tts_cost_usd(self._tts_provider, self._tts_characters)
 
@@ -323,7 +326,7 @@ class CostTracker:
             llm_prompt_tokens=self._prompt_tokens,
             llm_completion_tokens=self._completion_tokens,
             llm_cost_usd=llm_cost,
-            stt_model="whisper-base",
+            stt_model=hosted_stt_model() or "whisper-base",
             stt_audio_seconds=self._stt_audio_seconds,
             stt_cost_usd=stt_cost,
             tts_model=_PHONE_TTS_DISPLAY_MODEL.get(self._tts_provider, self._tts_provider),
