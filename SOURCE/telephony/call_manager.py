@@ -134,7 +134,8 @@ from telephony.precall_planner import (  # noqa: E402 - customer privacy bootstr
     plan_phone_call_prerequisites,
 )
 from telephony.recording_storage import RecordingStorage, create_recording_storage  # noqa: E402 - customer privacy bootstrap precedes application imports
-from telephony.hosted_stt import hosted_transcribe_pcm  # noqa: E402 - customer privacy bootstrap precedes application imports
+from telephony.far_end_speech import EarlyWords, FarEndSpeech, ReplyHoldProcessor  # noqa: E402 - customer privacy bootstrap precedes application imports
+from telephony.hosted_stt import hosted_stt_model, hosted_transcribe_pcm  # noqa: E402 - customer privacy bootstrap precedes application imports
 from telephony.remote_voice import maybe_remote_first_kokoro, remote_transcribe_pcm  # noqa: E402 - customer privacy bootstrap precedes application imports
 from telephony.telnyx_dial_response import telnyx_dial_call_control_id  # noqa: E402 - customer privacy bootstrap precedes application imports
 from telephony.usage import company_phone_billing_available, get_phone_billing  # noqa: E402 - customer privacy bootstrap precedes application imports
@@ -7211,6 +7212,8 @@ class CallManager:
             voicemail_answer_watch = VoicemailAnswerWatch(
                 record,
                 on_live_answer=voicemail_handler.on_live_person_answered,
+                is_live_person=voicemail_handler.speech_is_live_person,
+                on_pickup=voicemail_handler.resume_with_live_person,
             )
             record._voicemail_answer_watch = voicemail_answer_watch
             bot_turn_floor_state.live_answer_check = voicemail_answer_watch.latest_speech_answers_message
@@ -7405,6 +7408,8 @@ class CallManager:
             if disclosure_watchdog is not None:
                 pipeline_processors.append(disclosure_watchdog)
             disclosure_playback_marker = _make_disclosure_playback_marker(record, disclosure_watchdog)
+            if disclosure_watchdog is not None and disclosure_playback_marker is not None:
+                disclosure_watchdog.set_heard_check(lambda: disclosure_playback_marker.audio_reached_the_line)
             # Self-echo tap: feed Viola's live TTS text (post payment/identity/
             # disclosure filtering) into the echo reference so the guarded turn-start
             # strategy upstream can recognise her own voice returning off the
@@ -7412,12 +7417,31 @@ class CallManager:
             from telephony.phone_self_echo_guard import create_bot_speech_echo_tap
 
             bot_speech_echo_tap = create_bot_speech_echo_tap(bot_speech_echo_reference)
+            # Never start a reply on top of the person (call d9636538).
+            far_end_speech = getattr(stt, "far_end_speech", None)
+            reply_hold = (
+                ReplyHoldProcessor(
+                    far_end_speech,
+                    also_wait_for=lambda: voicemail_answer_watch.checking_pickup,
+                    on_held=(phone_latency_trace.record_reply_held if phone_latency_trace is not None else None),
+                )
+                if far_end_speech is not None
+                else None
+            )
+            early_words = getattr(stt, "early_words", None)
+            if early_words is not None and hosted_stt_model():
+                early_words.bot_has_floor = lambda: (
+                    bot_turn_floor_state.is_generating
+                    or transport.output_speech_in_progress()
+                    or transport.output_playout_remaining() > 0
+                )
             pipeline_processors.extend(
                 [
                     assistant_transcript_collector,
                     tts_usage_collector,
                     tts,
                     bot_speech_echo_tap,
+                    *([reply_hold] if reply_hold is not None else []),
                     # (one-shot voicemail: the persistent TTS gate is gone; the opening is
                     # already classified before Viola speaks, so no TTS buffering is needed)
                 ]
@@ -8513,6 +8537,12 @@ class CallManager:
                     self._yield_transcription,
                     self.push_frame,
                 )
+                self.far_end_speech = FarEndSpeech(transcribing=lambda: self._off_path.busy)
+                self.early_words = EarlyWords(
+                    audio_so_far=lambda: bytes(self._audio_buffer),
+                    transcribe=self._transcribe_early_words,
+                    push_words=self._push_early_words,
+                )
                 base_kwargs = dict(kwargs)
                 if uses_multilingual:
                     base_kwargs["beam_size"] = beam_size
@@ -8635,10 +8665,47 @@ class CallManager:
                     collect_metrics=True,
                 )
 
+            async def _handle_user_started_speaking(self, frame: Any) -> None:
+                await super()._handle_user_started_speaking(frame)
+                self.far_end_speech.note_started()
+                self.early_words.start()
+
+            async def _handle_user_stopped_speaking(self, frame: Any) -> None:
+                self.early_words.stop()
+                # Hands the clip to transcription first, so the line never looks
+                # free between the last word and its transcript.
+                await super()._handle_user_stopped_speaking(frame)
+                self.far_end_speech.note_stopped()
+
+            async def _transcribe_early_words(self, audio: bytes) -> str:
+                # Hosted only: the local model is too slow to run twice. Outside the
+                # call's transcription lock, so the full sentence never waits for it.
+                return (
+                    await asyncio.to_thread(
+                        hosted_transcribe_pcm,
+                        audio,
+                        self.sample_rate,
+                        api_key=openai_api_key,
+                        language=self._settings.language,
+                        prompt=self._initial_prompt,
+                        on_billed_seconds=self.on_hosted_audio,
+                    )
+                    or ""
+                )
+
+            async def _push_early_words(self, words: str) -> None:
+                from pipecat.frames.frames import InterimTranscriptionFrame
+                from pipecat.utils.time import time_now_iso8601
+
+                await self.push_frame(
+                    InterimTranscriptionFrame(words, self._user_id, time_now_iso8601(), self._settings.language)
+                )
+
             async def finish_pending_transcriptions(self) -> None:
                 await self._off_path.finish_pending()
 
             async def cleanup(self) -> None:
+                self.early_words.stop()
                 self._off_path.cancel()
                 await super().cleanup()
 
@@ -8737,6 +8804,7 @@ class CallManager:
 
         from pipecat.services.tts_service import TextAggregationMode
 
+        from telephony.first_phrase_aggregator import FirstPhraseAggregator
         from telephony.tts_normalizer import SpeechTextFilter
 
         speech_filter = SpeechTextFilter()
@@ -8831,6 +8899,7 @@ class CallManager:
                     kokoro=runtime.kokoro,
                     voice_id=self.config.tts_voice,
                     stop_frame_timeout_s=0.5,
+                    text_aggregator=FirstPhraseAggregator(),
                     **phone_tts_kwargs,
                 )
             )

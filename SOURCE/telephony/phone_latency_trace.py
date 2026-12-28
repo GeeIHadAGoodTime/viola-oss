@@ -384,6 +384,15 @@ class PhoneLatencyTraceRecorder:
         """
         self._writer.append_event(event, source=self._source, **payload)
 
+    def record_reply_held(self, held_secs: float, gave_up: bool) -> None:
+        """Her reply was ready but waited for the person to finish talking."""
+        self._writer.append_event(
+            "reply_held",
+            source=self._source,
+            held_ms=held_secs * 1000.0,
+            gave_up=gave_up,
+        )
+
     def record_tool_call(self, tool_name: str) -> None:
         self._writer.append_event(
             "tool_call",

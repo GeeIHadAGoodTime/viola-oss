@@ -36,6 +36,11 @@ class OffPathTranscriber:
         self._turn = asyncio.Lock()
         self._running: set[asyncio.Task[None]] = set()
 
+    @property
+    def busy(self) -> bool:
+        """True while any submitted clip has not been transcribed and passed on."""
+        return bool(self._running)
+
     def submit(self, audio: bytes) -> None:
         task = asyncio.ensure_future(self._run(audio))
         self._running.add(task)

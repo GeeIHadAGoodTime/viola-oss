@@ -856,6 +856,11 @@ class LoopbackPhoneCallSession:
         bot_speech_echo_tap = create_bot_speech_echo_tap(self._bot_speech_echo_reference)
         stt_processor = self._build_stt_processor()
         tts_processor = self._build_tts_processor()
+        # Mirror production (call_manager.py): a reply never starts on top of the person.
+        from telephony.far_end_speech import ReplyHoldProcessor
+
+        far_end_speech = getattr(stt_processor, "far_end_speech", None)
+        reply_hold = [ReplyHoldProcessor(far_end_speech)] if far_end_speech is not None else []
         if self.llm_provider is None:
             from pipecat.processors.aggregators.llm_context import LLMContext
 
@@ -951,6 +956,7 @@ class LoopbackPhoneCallSession:
                 # (call_manager.py: tap immediately after tts). Populated only when the TTS
                 # service emits TTSTextFrame (push_text_frames=True); see start-strategy note.
                 bot_speech_echo_tap,
+                *reply_hold,
                 # (one-shot voicemail: persistent TTS gate removed; opening is classified
                 # before Viola speaks, so no TTS buffering is needed)
                 PhoneLatencyTraceProcessor(self._phone_latency_trace, stage="outbound"),
