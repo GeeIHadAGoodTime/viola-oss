@@ -1162,6 +1162,11 @@ def _before_send(event: dict[str, Any], hint: dict[str, Any]) -> dict[str, Any] 
         if _is_connection_error(exc_type, exc_value):
             return None
 
+        # A feature the owner switched off answers 503 on purpose. Reporting it
+        # is noise, and scrubbing each report held the server for 3 to 5 seconds.
+        if _is_switched_off_answer(exc_value):
+            return None
+
     # A relayed anonymized diagnostic must not pick up the ingest request's
     # headers (shared ingest key, the desktop's IP) or any ambient identity.
     if _is_anonymized_minimum_event(event):
@@ -1210,6 +1215,16 @@ def _is_rate_limit_error(exc_type: type | None, exc_value: BaseException | None)
             return True
 
     return False
+
+
+def _is_switched_off_answer(exc_value: BaseException | None) -> bool:
+    """True for the deliberate 503 raised by ``launch_kill_switches.require_subsystem``."""
+    detail = getattr(exc_value, "detail", None)
+    return (
+        getattr(exc_value, "status_code", None) == 503
+        and isinstance(detail, dict)
+        and detail.get("error") == "subsystem_disabled"
+    )
 
 
 def _is_connection_error(exc_type: type | None, exc_value: BaseException | None) -> bool:
