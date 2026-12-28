@@ -861,6 +861,8 @@ class LoopbackPhoneCallSession:
 
         far_end_speech = getattr(stt_processor, "far_end_speech", None)
         reply_hold = [ReplyHoldProcessor(far_end_speech)] if far_end_speech is not None else []
+        if far_end_speech is not None:
+            self._bot_speech_echo_reference.speech_may_be_echo = far_end_speech.may_be_her_echo
         if self.llm_provider is None:
             from pipecat.processors.aggregators.llm_context import LLMContext
 

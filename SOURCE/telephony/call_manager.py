@@ -7428,6 +7428,8 @@ class CallManager:
                 if far_end_speech is not None
                 else None
             )
+            if far_end_speech is not None:
+                bot_speech_echo_reference.speech_may_be_echo = far_end_speech.may_be_her_echo
             early_words = getattr(stt, "early_words", None)
             if early_words is not None and hosted_stt_model():
                 early_words.bot_has_floor = lambda: (
