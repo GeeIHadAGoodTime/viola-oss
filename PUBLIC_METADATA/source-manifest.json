@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "94adb1f2c9d07d7e485a0c0ca0dd6cf8d2e0ba9b",
-  "sha256": "58c54e8ebeceb4aad26af43daa6d010c30496a552f6637c2cf6eb880b0741911",
+  "revision": "3ebd3fe9e1812274593d2f8e65dc9480eaeb1528",
+  "sha256": "241a5e08f7aa7675229f57cb4b835ad2d74402dbfa2f53664b3ae98a16fb9ca8",
   "files": [
     {
       "path": ".env.example",
@@ -1165,8 +1165,8 @@
     },
     {
       "path": "core/sentry_integration.py",
-      "sha256": "3faec0fd2d64a051b75ebfe1d72d9aeca744934ba4c91e465aadda237768dcea",
-      "bytes": 50029
+      "sha256": "a1c19b707c56f9fb692a67b2f0c6079f2fdea825089d83811d982b3f9981e737",
+      "bytes": 50642
     },
     {
       "path": "core/sentry_pii_filter.py",
@@ -5790,13 +5790,13 @@
     },
     {
       "path": "telephony/call_context.py",
-      "sha256": "5fbf3df17a445ab92e6188f7b2edf09e5e70d77757aaf48c00824defa6c7bb26",
-      "bytes": 26403
+      "sha256": "31a3d425eef169511493e4888df08218c506d3765e4056937c073b9108aec114",
+      "bytes": 26866
     },
     {
       "path": "telephony/call_disclosures.py",
-      "sha256": "f85b0754ba1d86076472524af32eefcf2583b12a6e800fb3fc743faff30b5564",
-      "bytes": 2550
+      "sha256": "a578b68048ae4bf4af1854adf1fb7ae833ac880718f0e0bf2c6b812392ca1303",
+      "bytes": 3079
     },
     {
       "path": "telephony/call_history.py",
@@ -5805,8 +5805,8 @@
     },
     {
       "path": "telephony/call_manager.py",
-      "sha256": "f1b5e1fbb891cfe9346d527f60ebff282feb9b76ebcafdaaafbd297851ec0dc2",
-      "bytes": 410256
+      "sha256": "320e02a0960a2323b9fdd45327668830d6576d992457284ee6cc90077aeeae46",
+      "bytes": 411152
     },
     {
       "path": "telephony/call_queue.py",
@@ -5820,8 +5820,8 @@
     },
     {
       "path": "telephony/call_tools.py",
-      "sha256": "90aa9515413b47081878612e11133ec4dc5aa282ebbf8f185249fc9cc524d4ac",
-      "bytes": 74596
+      "sha256": "6a76a6fd4e0e2e4debd0529802e8b20ba45f24f78b6038e8d0a5a50a31836a4d",
+      "bytes": 77972
     },
     {
       "path": "telephony/caller_validation.py",
@@ -6085,8 +6085,8 @@
     },
     {
       "path": "telephony/traced_openai_responses_llm_service.py",
-      "sha256": "d40320f9245b7f47a0f886fa57307aa9f45352fd32cbf9b6222407f776889812",
-      "bytes": 49307
+      "sha256": "69f59ab5dd338971d927beb7824bf3eb4cf390818146469de01a90b629e776ff",
+      "bytes": 49262
     },
     {
       "path": "telephony/transcription_observer.py",
@@ -6415,8 +6415,8 @@
     },
     {
       "path": "tests/public/test_phone_spoken_goodbye_recovery.py",
-      "sha256": "7208ad0258a7034a5ad6f6f18e7dc24d38297f38977149985b3c41aa5760d48c",
-      "bytes": 23871
+      "sha256": "68a9a8aeea1f3de4b0ca2d0804ba6d41176233dd311ea5c1723dd1d3cf276f46",
+      "bytes": 23891
     },
     {
       "path": "tests/public/test_pipecat_runner_security.py",

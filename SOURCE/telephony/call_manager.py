@@ -1318,6 +1318,26 @@ def _phone_tts_runtime_key(config: TelnyxConfig, *, customer_tokenizer=None) -> 
     return key if customer_tokenizer is None else (*key, id(customer_tokenizer))
 
 
+def _phone_kokoro_threads() -> int | None:
+    """Processor threads for her phone voice, or None for the runtime's own choice.
+
+    On the 8-core cloud server the default uses every core and competes with the
+    rest of the call. Six threads made each sentence about 14% sooner there
+    (2026-12-28), with the same audio.
+    """
+    raw = os.getenv("VIOLA_PHONE_TTS_THREADS", "").strip()
+    if not raw:
+        return None
+    try:
+        threads = int(raw)
+    except ValueError:
+        threads = 0
+    if threads < 1:
+        logger.warning("VIOLA_PHONE_TTS_THREADS must be a whole number above 0; using the default")
+        return None
+    return threads
+
+
 def _create_phone_kokoro_session(model_path: Path, providers: tuple[str, ...]) -> Any:
     _require_phone_customer_startup()
     import onnxruntime as ort
@@ -1328,7 +1348,12 @@ def _create_phone_kokoro_session(model_path: Path, providers: tuple[str, ...]) -
             preload(directory="")
         except Exception as exc:  # noqa: BLE001, RUF100 - explicit providers below still decide fail/fallback.
             logger.debug("Phone Kokoro ONNX Runtime DLL preload skipped: %s", exc)
-    return ort.InferenceSession(str(model_path), providers=list(providers))
+    threads = _phone_kokoro_threads()
+    if threads is None:
+        return ort.InferenceSession(str(model_path), providers=list(providers))
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = threads
+    return ort.InferenceSession(str(model_path), options, providers=list(providers))
 
 
 def _phone_kokoro_from_session(session: Any, voices_path: Path, *, customer_tokenizer=None) -> Any:

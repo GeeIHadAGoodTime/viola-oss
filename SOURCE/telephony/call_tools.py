@@ -50,6 +50,7 @@ def call_plan_question(label: str) -> str:
     """The fixed part of the call-briefing question (the label is already in the action description)."""
     return "I'm going to call %s. %s" % (label, _CALL_PLAN_CLOSING)
 
+
 _MESSAGING_CONSULT_TIMEOUT = 300.0
 
 # The live phone pipeline (pipecat's LLMService) enforces a per-function-call
@@ -430,6 +431,36 @@ def _assistant_message_has_tool_call(message: Any, tool_call_id: str) -> bool:
     if not isinstance(tool_calls, list):
         return False
     return any(_tool_call_id(tool_call) == tool_call_id for tool_call in tool_calls)
+
+
+_FAREWELL_ANYWHERE_RE = re.compile(
+    r"\b(?:bye|goodbye|good night|take care|talk (?:soon|later)|"
+    r"have a (?:good|great|nice|lovely) (?:day|one|evening|night|week|weekend|morning|afternoon))\b"
+)
+
+
+def end_call_response_markers(spoken_text: str) -> dict[str, bool]:
+    """Describe the reply that carried an ``end_call``, for the handler's guards.
+
+    The model sometimes attaches ``end_call`` to a reply that plainly continues
+    the call. On call 0dba5b14 (2026-12-28) it did so twice: on its opening line
+    (its own reason: "Unexpected tool action; no call-end instruction") and on
+    "How's your morning going, Jay?", which hung up while Jay was answering.
+    """
+    text = str(spoken_text or "").strip()
+    return {
+        "_viola_response_had_spoken_text": bool(text),
+        "_viola_response_ends_on_question": text.rstrip(" \t\r\n\"'\u201d\u2019)*").endswith(("?", "\uff1f")),
+        "_viola_response_said_goodbye": bool(_FAREWELL_ANYWHERE_RE.search(text.casefold())),
+    }
+
+
+def _end_call_marker(params: Any, name: str) -> bool | None:
+    """Return a marker's value, or None when the caller did not supply it."""
+    arguments = getattr(params, "arguments", None)
+    if isinstance(arguments, dict) and name in arguments:
+        return bool(arguments[name])
+    return None
 
 
 def _current_end_call_response_has_spoken_text(params: Any) -> bool:
@@ -1286,9 +1317,7 @@ _SPOKEN_CLOSE_FAREWELL = (
     r"(?:bye|goodbye|cheers|take care|talk soon|talk later|"
     r"have a (?:good|great|nice) (?:day|one|evening|night|week|weekend))"
 )
-_ASSISTANT_SPOKEN_CLOSE_RE = re.compile(
-    rf"(?:{_SPOKEN_CLOSE_COURTESY} )*{_SPOKEN_CLOSE_FAREWELL}"
-)
+_ASSISTANT_SPOKEN_CLOSE_RE = re.compile(rf"(?:{_SPOKEN_CLOSE_COURTESY} )*{_SPOKEN_CLOSE_FAREWELL}")
 _RECIPIENT_SPOKEN_CLOSE_RE = re.compile(
     rf"(?:{_SPOKEN_CLOSE_COURTESY} )*"
     rf"(?:{_SPOKEN_CLOSE_FAREWELL}|that's all|that is all|all set|you can hang up(?: now)?)"
@@ -1343,9 +1372,7 @@ def _has_adjacent_spoken_close(call_record: Any, assistant_text: str) -> bool:
     if not recipient_chunks:
         return False
     recipient_text = " ".join(reversed(recipient_chunks))
-    return _is_terminal_spoken_close(assistant_text) and _is_terminal_spoken_close(
-        recipient_text, recipient=True
-    )
+    return _is_terminal_spoken_close(assistant_text) and _is_terminal_spoken_close(recipient_text, recipient=True)
 
 
 async def complete_spoken_goodbye_end_call_if_omitted(
@@ -1541,13 +1568,30 @@ def make_end_call_handler(
                 call_record.call_id,
                 len(reason_text),
             )
+            # The opening is already on its way to the recipient. Asking the model
+            # for another reply here made it introduce itself a second time, over
+            # the first one. An opening that says goodbye still gets the retry, so
+            # a call that really ends at once is not left open.
+            opening_is_being_spoken = (
+                _end_call_marker(params, "_viola_response_had_spoken_text") is True
+                and _end_call_marker(params, "_viola_response_said_goodbye") is False
+            )
             try:
-                await params.result_callback(
-                    {
-                        "call_status": "turn_not_started",
-                        "guidance": "Deliver your first response before ending the call.",
-                    }
-                )
+                if opening_is_being_spoken:
+                    await params.result_callback(
+                        {
+                            "call_status": "still_open",
+                            "guidance": "The call has only just started. Your opening is being spoken; wait for the reply.",
+                        },
+                        properties=_no_llm_function_result_properties(),
+                    )
+                else:
+                    await params.result_callback(
+                        {
+                            "call_status": "turn_not_started",
+                            "guidance": "Deliver your first response before ending the call.",
+                        }
+                    )
             except Exception as exc:
                 logger.debug("end_call turn_not_started callback failed: %s", exc)
             return
@@ -1613,6 +1657,27 @@ def make_end_call_handler(
                 )
             except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
                 logger.debug("end_call closing_speech_missing callback failed: %s", exc)
+            return
+
+        # A reply that ends by asking the recipient something is waiting for an
+        # answer, so its end_call is a mistake. Keep the line open and listen; do
+        # not ask the model for more, or it would talk over the answer.
+        if not voicemail_terminal and _end_call_marker(params, "_viola_response_ends_on_question") is True:
+            logger.warning(
+                "end_call: refusing — call %s just asked the recipient a question; reason=%d chars",
+                call_record.call_id,
+                len(reason_text),
+            )
+            try:
+                await params.result_callback(
+                    {
+                        "call_status": "waiting_for_answer",
+                        "guidance": "You just asked the recipient a question. The line is still open; wait for the answer.",
+                    },
+                    properties=_no_llm_function_result_properties(),
+                )
+            except Exception as exc:
+                logger.debug("end_call waiting_for_answer callback failed: %s", exc)
             return
 
         logger.info("end_call: call=%s reason=%d chars", call_record.call_id, len(reason_text))

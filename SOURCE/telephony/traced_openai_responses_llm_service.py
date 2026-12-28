@@ -1072,15 +1072,14 @@ class TracedOpenAIResponsesLLMService(OpenAIResponsesLLMService):
         # handler owns that refusal inside Pipecat's normal function-call
         # lifecycle so the result is attached to a running tool call.
         if function_calls:
-            full_response_had_spoken_text = bool("".join(spoken_text).strip())
+            from telephony.call_tools import end_call_response_markers
+
+            end_call_markers = end_call_response_markers("".join(spoken_text))
             fc_list: list[FunctionCallFromLLM] = []
             for _item_id, fc in function_calls.items():
                 arguments = _decode_function_call_arguments(fc)
                 if str(fc.get("name") or "").strip() == "end_call":
-                    arguments = {
-                        **arguments,
-                        "_viola_response_had_spoken_text": full_response_had_spoken_text,
-                    }
+                    arguments = {**arguments, **end_call_markers}
                 fc_list.append(
                     FunctionCallFromLLM(
                         context=context,
