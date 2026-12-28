@@ -30,10 +30,10 @@
   },
   "schema_version": 1,
   "source_manifest": "source-manifest.json",
-  "source_manifest_sha256": "ef7733130006618f782e10c285d5b7e042dd0a81229add0aa575cc55e6d2ed62",
-  "source_tree_sha256": "8d3ee2616884243804db8fbf3a25e21a92410dc178e621c911127b8865896780",
+  "source_manifest_sha256": "e48006ddf327bf9ed3300331be9fc7f851804e888de51a837710d01922928577",
+  "source_tree_sha256": "288a6d348359478ceba99ae2600146ab7f938465df2c3da7a5a70c44b8da0d61",
   "source_file_count": 2856,
-  "source_revision": "551d0888d442faa47b9aef3474e20067a5913bdd",
+  "source_revision": "faa6902a9781714dd8a5def053f8483dbc55b6cf",
   "comparison_public_revision": "ecab2772465fcc89ae6645b028af1c2273b9199f",
   "changed_source_paths": [
     "LICENSES/SPEECH_COMPONENT_NOTICES.md",
@@ -45,6 +45,7 @@
     "audio_core/portaudio_guard.py",
     "audio_core/wasapi/aec_reference_adapter.py",
     "audio_core/wasapi/capture_module.py",
+    "auth/audit.py",
     "auth/database.py",
     "auth/desktop_session.py",
     "auth/middleware.py",
@@ -720,7 +721,7 @@
     "historical_inventory_limits": "This renderer correction changes no dependency or workflow inputs. All six retained SBOMs and their complete status objects stay historical and unchanged; no current installed inventory qualification is claimed."
   },
   "qualification": {
-    "source_commit": "551d0888d442faa47b9aef3474e20067a5913bdd",
+    "source_commit": "faa6902a9781714dd8a5def053f8483dbc55b6cf",
     "kind": "phone disclosure first and voicemail turn guard"
   },
   "historical_bindings": [

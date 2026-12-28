@@ -110,6 +110,9 @@ class BotSpeechEchoReference:
         self._clock = clock
         # (timestamp, word) in spoken order, pruned to the window.
         self._recent: deque[tuple[float, str]] = deque()
+        # Says whether her voice could be coming back at all. The same words said while
+        # she was silent are the other person's own.
+        self.speech_may_be_echo: Callable[[], bool] | None = None
 
     def note_bot_text(self, text: str) -> None:
         """Record a chunk of text Viola is speaking (a TTS text frame)."""
@@ -131,6 +134,8 @@ class BotSpeechEchoReference:
         and above a minimum matched-bigram count. Returns False for anything that is
         not clearly her own speech coming back -- which is what preserves barge-in.
         """
+        if self.speech_may_be_echo is not None and not self.speech_may_be_echo():
+            return False
         now = self._clock()
         self._prune(now)
         inbound_bigrams = _bigrams(_tokens(text))

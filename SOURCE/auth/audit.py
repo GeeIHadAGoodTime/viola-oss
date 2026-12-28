@@ -295,9 +295,11 @@ def _email_hmac(email: str | None) -> str | None:
     if not email:
         return None
     try:
-        from auth.field_encryption import FieldEncryptor
+        from auth.field_encryption import get_field_encryptor
 
-        return FieldEncryptor.from_settings().blind_index(email)
+        # The shared one: deriving the keys takes about a second and this runs on the
+        # event loop, so doing it per sign-in event froze every live phone call.
+        return get_field_encryptor().blind_index(email)
     except Exception as exc:
         logger.warning("Falling back to SHA256 email audit hash: %s", exc)
         return _hash_text(email.lower())

@@ -24,7 +24,7 @@ from core.logging_config import get_logger
 logger = get_logger(__name__)
 
 try:
-    from pipecat.frames.frames import LLMFullResponseStartFrame, TTSAudioRawFrame
+    from pipecat.frames.frames import InterruptionFrame, LLMFullResponseStartFrame, TTSAudioRawFrame
     from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 
     PIPECAT_AVAILABLE = True
@@ -39,6 +39,8 @@ REPLY_HOLD_MAX_SECS = 4.0
 REPLY_HOLD_SETTLE_SECS = 0.1
 _POLL_SECS = 0.02
 EARLY_WORDS_EVERY_SECS = 0.8
+# Her voice comes back off the other person's phone within about a second.
+ECHO_RETURN_SECS = 1.5
 
 
 class FarEndSpeech:
@@ -49,10 +51,35 @@ class FarEndSpeech:
         self.talking = False
         # Counts stretches of speech, so one can be told apart from the next.
         self.stretch = 0
+        # When the audio sent so far will have finished playing (an estimate).
+        self._her_voice_until = float("-inf")
+        self._started_at = float("-inf")
+        self._may_be_echo = False
 
     def note_started(self) -> None:
+        now = time.monotonic()
+        audible = now <= self._her_voice_until + ECHO_RETURN_SECS
+        # Words from the stretch just before may still be on their way.
+        follows_echo = self._may_be_echo and now - self._started_at <= 2 * ECHO_RETURN_SECS
+        self._may_be_echo = audible or follows_echo
+        self._started_at = now
         self.talking = True
         self.stretch += 1
+
+    def note_her_audio(self, seconds: float) -> None:
+        self._her_voice_until = max(time.monotonic(), self._her_voice_until) + seconds
+
+    def note_her_audio_dropped(self) -> None:
+        self._her_voice_until = min(self._her_voice_until, time.monotonic())
+
+    def may_be_her_echo(self) -> bool:
+        """False when the speech began while nothing of hers was audible on the line.
+
+        On call 26b0067c the person asked back the question she had asked 14 s earlier.
+        Her next reply was being prepared, so the wording alone looked like her echo and
+        the question was dropped.
+        """
+        return self._may_be_echo
 
     def note_stopped(self) -> None:
         self.talking = False
@@ -143,6 +170,10 @@ class ReplyHoldProcessor(FrameProcessor if PIPECAT_AVAILABLE else object):  # ty
             elif isinstance(frame, TTSAudioRawFrame) and self._reply_not_started:
                 self._reply_not_started = False
                 await self._wait_for_the_line()
+            if isinstance(frame, TTSAudioRawFrame):
+                self._far_end.note_her_audio(len(frame.audio) / (2.0 * frame.sample_rate * frame.num_channels))
+        if isinstance(frame, InterruptionFrame):
+            self._far_end.note_her_audio_dropped()
         await self.push_frame(frame, direction)
 
     def _line_taken(self) -> bool:
