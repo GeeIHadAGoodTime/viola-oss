@@ -888,7 +888,9 @@ class LoopbackPhoneCallSession:
         if self._voicemail_handler is not None:
             self._voicemail_handler.set_context_frame_target(user_aggregator)
             record._voicemail_handler = self._voicemail_handler
-        answer_settle_observer = AnswerSettleObserver()
+        answer_settle_observer = AnswerSettleObserver(
+            line_busy=(lambda: far_end_speech.busy) if far_end_speech is not None else None
+        )
 
         pipeline_processors: list[Any] = []
         # answer_settle_observer sits DOWNSTREAM of stt_processor to mirror production
