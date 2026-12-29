@@ -136,6 +136,7 @@ from telephony.precall_planner import (  # noqa: E402 - customer privacy bootstr
     plan_phone_call_prerequisites,
 )
 from telephony.recording_storage import RecordingStorage, create_recording_storage  # noqa: E402 - customer privacy bootstrap precedes application imports
+from telephony.early_transcript import EarlyTranscript, watch_pauses  # noqa: E402 - customer privacy bootstrap precedes application imports
 from telephony.far_end_speech import EarlyWords, FarEndSpeech, ReplyHoldProcessor  # noqa: E402 - customer privacy bootstrap precedes application imports
 from telephony.hosted_stt import hosted_stt_model, hosted_transcribe_pcm  # noqa: E402 - customer privacy bootstrap precedes application imports
 from telephony.remote_voice import maybe_remote_first_kokoro, remote_transcribe_pcm  # noqa: E402 - customer privacy bootstrap precedes application imports
@@ -7252,18 +7253,20 @@ class CallManager:
                 ),
             )
 
+            phone_vad = CalibratingSileroVADAnalyzer(
+                params=VADParams(
+                    confidence=PHONE_VAD_CONFIDENCE,
+                    min_volume=PHONE_VAD_MIN_VOLUME,
+                    start_secs=PHONE_VAD_START_SECS,
+                    stop_secs=PHONE_VAD_SILENCE_SECS,
+                ),
+                on_sample=(phone_latency_trace.record_vad_sample if phone_latency_trace is not None else None),
+            )
+            watch_pauses(stt, phone_vad)
             user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
                 context,
                 user_params=LLMUserAggregatorParams(
-                    vad_analyzer=CalibratingSileroVADAnalyzer(
-                        params=VADParams(
-                            confidence=PHONE_VAD_CONFIDENCE,
-                            min_volume=PHONE_VAD_MIN_VOLUME,
-                            start_secs=PHONE_VAD_START_SECS,
-                            stop_secs=PHONE_VAD_SILENCE_SECS,
-                        ),
-                        on_sample=(phone_latency_trace.record_vad_sample if phone_latency_trace is not None else None),
-                    ),
+                    vad_analyzer=phone_vad,
                     user_turn_strategies=turn_strategies,
                 ),
             )
@@ -8394,10 +8397,11 @@ class CallManager:
         )
 
     async def _prewarm_voice(self, call_id: str, tts: Any, opening: str) -> None:
-        from telephony.prepared_phrases import prepare_opening
+        from telephony.prepared_phrases import prepare_opening, prepare_usual_replies
 
         await self._prewarm_tts_first_audio(call_id, tts)
         await prepare_opening(tts, opening)
+        await prepare_usual_replies(tts)
 
     async def _prewarm_tts_first_audio(self, call_id: str, tts: Any) -> None:
         from pipecat.frames.frames import ErrorFrame, TTSAudioRawFrame
@@ -8539,6 +8543,8 @@ class CallManager:
         class _SharedPhoneWhisperSTTService(BaseWhisperSTTService):
             # Set to the call's cost tracker once it exists (hosted path only).
             on_hosted_audio: Any = None
+            # The multilingual service transcribes on its own path.
+            uses_early_transcript = not uses_multilingual
 
             def __init__(
                 self,
@@ -8563,9 +8569,14 @@ class CallManager:
                 self.far_end_speech = FarEndSpeech(transcribing=lambda: self._off_path.busy)
                 self.early_words = EarlyWords(
                     audio_so_far=lambda: bytes(self._audio_buffer),
-                    transcribe=self._transcribe_early_words,
+                    transcribe=self._transcribe_early,
                     push_words=self._push_early_words,
                 )
+                self.early_transcript = EarlyTranscript(
+                    audio_so_far=lambda: bytes(self._audio_buffer),
+                    transcribe=self._transcribe_early,
+                )
+                self._early_for_this_clip: asyncio.Task[str] | None = None
                 base_kwargs = dict(kwargs)
                 if uses_multilingual:
                     base_kwargs["beam_size"] = beam_size
@@ -8679,7 +8690,16 @@ class CallManager:
 
                 # Returns at once: awaiting the decode here held all later audio
                 # back from VAD. The transcript is pushed when it is ready.
-                self._off_path.submit(audio)
+                asked, self._early_for_this_clip = self._early_for_this_clip, None
+                early = asyncio.create_task(self._await_early(asked)) if asked is not None else None
+                self._off_path.submit(audio, early=early)
+
+            async def _await_early(self, asked: asyncio.Task[str]) -> str:
+                await self.start_processing_metrics()
+                try:
+                    return await asked
+                finally:
+                    await self.stop_processing_metrics()
 
             async def _transcribe_clip(self, audio: bytes) -> str:
                 return await self._transcribe_pcm_text(
@@ -8692,15 +8712,22 @@ class CallManager:
                 await super()._handle_user_started_speaking(frame)
                 self.far_end_speech.note_started()
                 self.early_words.start()
+                self.early_transcript.start()
+
+            async def process_audio_frame(self, frame: Any, direction: Any) -> None:
+                await super().process_audio_frame(frame, direction)
+                if self._user_speaking:
+                    self.early_transcript.listen()
 
             async def _handle_user_stopped_speaking(self, frame: Any) -> None:
                 self.early_words.stop()
+                self._early_for_this_clip = self.early_transcript.take()
                 # Hands the clip to transcription first, so the line never looks
                 # free between the last word and its transcript.
                 await super()._handle_user_stopped_speaking(frame)
                 self.far_end_speech.note_stopped()
 
-            async def _transcribe_early_words(self, audio: bytes) -> str:
+            async def _transcribe_early(self, audio: bytes) -> str:
                 # Hosted only: the local model is too slow to run twice. Outside the
                 # call's transcription lock, so the full sentence never waits for it.
                 return (
@@ -8729,6 +8756,7 @@ class CallManager:
 
             async def cleanup(self) -> None:
                 self.early_words.stop()
+                self.early_transcript.drop()
                 self._off_path.cancel()
                 await super().cleanup()
 

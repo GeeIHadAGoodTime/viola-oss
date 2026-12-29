@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "d769f2cd5f3af8d1271c0d81146f725dd5c17dc5",
-  "sha256": "fffffe5157c77699f70dd6f1d7f04f4a399490f056d3ad6a426733fa2f48217b",
+  "revision": "f2ef1aa3b32748c4802d52e800608a3612446b32",
+  "sha256": "1863b1f048bf16286c89d0eae6d2683f55c58aceb2a987d74622f17f58f6d058",
   "files": [
     {
       "path": ".env.example",
@@ -5805,8 +5805,8 @@
     },
     {
       "path": "telephony/call_manager.py",
-      "sha256": "5160a7b22c6a56a4e933870c6e705d2b06127ea06a28f6875961d7dc6a9e7eed",
-      "bytes": 416021
+      "sha256": "30bd75c87dfd5bb6fe5a89a3e02748e9ef807979388be067b9d99ad5714bf553",
+      "bytes": 417502
     },
     {
       "path": "telephony/call_queue.py",
@@ -5862,6 +5862,11 @@
       "path": "telephony/disclosure_watchdog.py",
       "sha256": "b7bc329796072874625e9d136eb500082a9cb046d60040fe7c634168d7f765a2",
       "bytes": 9600
+    },
+    {
+      "path": "telephony/early_transcript.py",
+      "sha256": "967409f1e3c741b18d5f9ee0737b3f15f51a02fed1c290a0035e30f526fec9ac",
+      "bytes": 3609
     },
     {
       "path": "telephony/end_call_gate.py",
@@ -5920,8 +5925,8 @@
     },
     {
       "path": "telephony/loopback_phone_call_session.py",
-      "sha256": "40c8b540acae0ba884f46217c41eac8291361af4713eed1be98b38b539392f28",
-      "bytes": 125940
+      "sha256": "3b12c5ec87ed56c638398c5e4265d5f9d57dc9f0ef92726a01242a790128645f",
+      "bytes": 126125
     },
     {
       "path": "telephony/loopback_transport.py",
@@ -6000,8 +6005,8 @@
     },
     {
       "path": "telephony/phone_stt_background.py",
-      "sha256": "bc5bf76fd5548094f061cf384e929a828d8c276c674a8eb73c50e4511995a811",
-      "bytes": 2515
+      "sha256": "9dabb27887437106b83cb82d9148a736a1a4510b198902aa293912a334a0aaf8",
+      "bytes": 2788
     },
     {
       "path": "telephony/phone_stt_options.py",
@@ -6020,8 +6025,8 @@
     },
     {
       "path": "telephony/phone_vad_calibration.py",
-      "sha256": "0de73ae614776880782b451fbce2b28e1e268f57f5bc289f3b263abe2b28a05e",
-      "bytes": 5009
+      "sha256": "f778cfd042be220600fe3f3db157baf3185bd15c48e0819e4a8b65d76981f07f",
+      "bytes": 5393
     },
     {
       "path": "telephony/piper_tts.py",
@@ -6040,8 +6045,8 @@
     },
     {
       "path": "telephony/prepared_phrases.py",
-      "sha256": "3e7f3e398196ce054879d3759a668f950f44f63285fe5b74e40ce8c83b8526d0",
-      "bytes": 4131
+      "sha256": "45486069964dcf12d4114b0b0548ace04de43fb0f6ad34ded541457195d610c0",
+      "bytes": 6618
     },
     {
       "path": "telephony/recording_storage.py",
@@ -6289,6 +6294,11 @@
       "bytes": 28195
     },
     {
+      "path": "tests/public/test_early_transcript.py",
+      "sha256": "ef275a13d8954542815c070135e9209b0abab97846c80110e70c2f544b1b81a0",
+      "bytes": 4899
+    },
+    {
       "path": "tests/public/test_email_validator_tuple_shape.py",
       "sha256": "d0c8b77770ed8f8645c478ad36923b01c530fbb7f006e523f03ff16113aa4c94",
       "bytes": 906
@@ -6320,8 +6330,8 @@
     },
     {
       "path": "tests/public/test_first_words_are_ready.py",
-      "sha256": "bf252b0471574b833ce36392ebb924d4790f23500f1f38885e0b6bbbe35e793d",
-      "bytes": 3613
+      "sha256": "161b11422c46d5b3d10b5fa77bb5c6b8794e3cdf600354fc33dc7cf80ce61157",
+      "bytes": 6356
     },
     {
       "path": "tests/public/test_italian_hindi_qualification_packet.py",
