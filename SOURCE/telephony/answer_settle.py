@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Callable
 
 from core.logging_config import get_logger
 
@@ -106,6 +107,10 @@ _RECIPIENT_TURN_MAX_WAIT_SECS = 45.0
 _HEARD_AUDIO_QUIET_SECS = 6.0
 _HEARD_AUDIO_MAX_WAIT_SECS = 30.0
 _HEARD_AUDIO_POLL_SECS = 0.2
+# Once transcription has finished with no words, there is nothing left to wait for. On
+# call 55459f42 a "Hello" came back empty and the person sat through the full quiet wait.
+# This only covers a transcript still on its way through the pipeline.
+_NO_WORDS_CAME_SECS = 0.5
 
 try:
     from pipecat.frames.frames import (
@@ -126,9 +131,11 @@ except ImportError:  # pragma: no cover - exercised only without pipecat install
 class AnswerSettleObserver(FrameProcessor if PIPECAT_AVAILABLE else object):  # type: ignore[misc]
     """Tracks the recipient's opening speech so the greeting waits its turn."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, line_busy: Callable[[], bool] | None = None) -> None:
+        """*line_busy*: speech, or its transcription, is still going on (None: unknown)."""
         if PIPECAT_AVAILABLE:
             super().__init__()
+        self._line_busy = line_busy
         self._recipient_started = False
         # Set when the recipient has begun speaking (first UserStartedSpeaking).
         # Latches True for the life of the call — it answers "did anyone ever
@@ -214,7 +221,19 @@ class AnswerSettleObserver(FrameProcessor if PIPECAT_AVAILABLE else object):  # 
         if not self._vad_active and self._vad_last_stopped_at is None:
             return False
         deadline = time.monotonic() + _HEARD_AUDIO_MAX_WAIT_SECS
+        idle_since: float | None = None
         while time.monotonic() < deadline:
+            if (
+                self._line_busy is None
+                or self._line_busy()
+                or self._vad_active
+                or self._recipient_transcription_event.is_set()
+            ):
+                idle_since = None
+            elif idle_since is None:
+                idle_since = time.monotonic()
+            elif time.monotonic() - idle_since >= _NO_WORDS_CAME_SECS:
+                return False
             quiet_since = self._vad_last_stopped_at
             if (
                 not self._vad_active

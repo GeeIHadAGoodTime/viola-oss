@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "faa6902a9781714dd8a5def053f8483dbc55b6cf",
-  "sha256": "288a6d348359478ceba99ae2600146ab7f938465df2c3da7a5a70c44b8da0d61",
+  "revision": "d795728e21d81f857f38509e494b40df5e6b7b73",
+  "sha256": "b7e10bea30beceecaa80fedef3ae0c7e6990cae6b934f7e9cf036a31f989422e",
   "files": [
     {
       "path": ".env.example",
@@ -5770,8 +5770,8 @@
     },
     {
       "path": "telephony/answer_settle.py",
-      "sha256": "13d547b2aa355b2af94d116ee64424b14fd63f89531bccfea0124fb4a2e2cbf3",
-      "bytes": 20269
+      "sha256": "ca575b67a51aa248fabee59ee3624f9a6227be301e1ad0c6cce1aaae516cd6a8",
+      "bytes": 21222
     },
     {
       "path": "telephony/audio_bridge.py",
@@ -5805,8 +5805,8 @@
     },
     {
       "path": "telephony/call_manager.py",
-      "sha256": "098a6dcb2ac60b01ba04b861bb3fe34fb93ccbdad8943a3c6541dda3a4df9b35",
-      "bytes": 415033
+      "sha256": "5e38756fe549fab377c3d5139366a2c6a28b1b6d266f39b69e32b98dc1617abe",
+      "bytes": 415142
     },
     {
       "path": "telephony/call_queue.py",
@@ -5900,8 +5900,8 @@
     },
     {
       "path": "telephony/hosted_stt.py",
-      "sha256": "e15e969366d00bb0a75a49b2bb98cbbdc7681b197eaaf929a695077d888ce012",
-      "bytes": 5892
+      "sha256": "30395e13bc4d5431a4c5ede931f37a8fcf03d3ee55e566f966d1989b9e03a2ee",
+      "bytes": 6677
     },
     {
       "path": "telephony/language_handler.py",
@@ -5920,8 +5920,8 @@
     },
     {
       "path": "telephony/loopback_phone_call_session.py",
-      "sha256": "7ef67c3932ac756d282210bcc12fd262fff2519543aa0442a7e93ed54f759c9f",
-      "bytes": 125236
+      "sha256": "ce52b340cc2711b1b7b483d7c02a7157b4469f2fc5125aaea39e166f9e4f0222",
+      "bytes": 125337
     },
     {
       "path": "telephony/loopback_transport.py",

@@ -7299,7 +7299,10 @@ class CallManager:
             # before tts so outgoing Viola text is persisted.
             inbound_tee_processor = inbound_tee.create_processor()
             outbound_tee_processor = outbound_tee.create_processor()
-            answer_settle_observer = AnswerSettleObserver()
+            far_end_speech = getattr(stt, "far_end_speech", None)
+            answer_settle_observer = AnswerSettleObserver(
+                line_busy=(lambda: far_end_speech.busy) if far_end_speech is not None else None
+            )
             # answer_settle_observer sits DOWNSTREAM of `stt` — its designed position
             # (telephony/answer_settle.py: "right after STT"), restored 2026-08-06
             # (#4796, closing the #2587 defect). Pipecat STT services push
@@ -7418,7 +7421,6 @@ class CallManager:
 
             bot_speech_echo_tap = create_bot_speech_echo_tap(bot_speech_echo_reference)
             # Never start a reply on top of the person (call d9636538).
-            far_end_speech = getattr(stt, "far_end_speech", None)
             reply_hold = (
                 ReplyHoldProcessor(
                     far_end_speech,

@@ -134,7 +134,31 @@ def hosted_transcribe_pcm(
     prompt: str = "",
     on_billed_seconds: Callable[[float], None] | None = None,
 ) -> str | None:
-    """Transcribe mono PCM16 audio; None -> use the local model. Blocking."""
+    """Transcribe mono PCM16 audio; None -> use the local model. Blocking.
+
+    With a hint, a short quiet "Hello" sometimes comes back empty (call 55459f42;
+    10 of 48 test clips, 6 without it). So an empty answer is asked once more without it.
+    """
+    text = _request_transcript(
+        audio, sample_rate, api_key=api_key, language=language, prompt=prompt, on_billed_seconds=on_billed_seconds
+    )
+    if text is None or text.strip() or not prompt.strip():
+        return text
+    again = _request_transcript(
+        audio, sample_rate, api_key=api_key, language=language, prompt="", on_billed_seconds=on_billed_seconds
+    )
+    return again or text
+
+
+def _request_transcript(
+    audio: bytes,
+    sample_rate: int,
+    *,
+    api_key: str,
+    language: Any,
+    prompt: str,
+    on_billed_seconds: Callable[[float], None] | None,
+) -> str | None:
     model = hosted_stt_model()
     if not model or not audio or not api_key or sample_rate <= 0:
         return None
