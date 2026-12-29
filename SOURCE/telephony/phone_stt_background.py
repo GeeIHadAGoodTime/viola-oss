@@ -41,15 +41,18 @@ class OffPathTranscriber:
         """True while any submitted clip has not been transcribed and passed on."""
         return bool(self._running)
 
-    def submit(self, audio: bytes) -> None:
-        task = asyncio.ensure_future(self._run(audio))
+    def submit(self, audio: bytes, *, early: asyncio.Task[str] | None = None) -> None:
+        """Transcribe *audio*, or use *early*, a request already made for the same words."""
+        task = asyncio.ensure_future(self._run(audio, early))
         self._running.add(task)
         task.add_done_callback(self._running.discard)
 
-    async def _run(self, audio: bytes) -> None:
+    async def _run(self, audio: bytes, early: asyncio.Task[str] | None) -> None:
         async with self._turn:
             try:
-                text = await self._transcribe(audio)
+                text = await early if early is not None else ""
+                if not text:
+                    text = await self._transcribe(audio)
                 async for frame in self._frames_for(text):
                     await self._push_frame(frame)
             except asyncio.CancelledError:

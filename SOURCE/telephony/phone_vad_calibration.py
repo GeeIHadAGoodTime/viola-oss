@@ -76,12 +76,21 @@ class CalibratingSileroVADAnalyzer(SileroVADAnalyzer):
         self._conf_fresh: bool = False
         self._prev_state: VADState | None = None
         self._frames_since_emit: int = 0
+        # For early_transcript.py: how many frames held a voice, and how many in a
+        # row have not since the last one that did.
+        self.voiced_frames: int = 0
+        self.quiet_frames: int = 0
 
     def voice_confidence(self, buffer) -> float:
         """Stash the freshly-computed confidence (single base model run)."""
         confidence = super().voice_confidence(buffer)
         self._last_confidence = confidence
         self._conf_fresh = True
+        if _scalar(confidence) >= self._params.confidence:
+            self.voiced_frames += 1
+            self.quiet_frames = 0
+        else:
+            self.quiet_frames += 1
         return confidence
 
     def _get_smoothed_volume(self, audio: bytes) -> float:

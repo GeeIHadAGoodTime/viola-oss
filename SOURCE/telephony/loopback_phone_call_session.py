@@ -859,8 +859,12 @@ class LoopbackPhoneCallSession:
         bot_speech_echo_tap = create_bot_speech_echo_tap(self._bot_speech_echo_reference)
         stt_processor = self._build_stt_processor()
         tts_processor = self._build_tts_processor()
-        # Mirror production (call_manager.py): a reply never starts on top of the person.
+        # Mirror production (call_manager.py): the transcript is asked for at the first
+        # pause, and a reply never starts on top of the person.
+        from telephony.early_transcript import watch_pauses
         from telephony.far_end_speech import ReplyHoldProcessor
+
+        watch_pauses(stt_processor, getattr(self, "_phone_vad", None))
 
         far_end_speech = getattr(stt_processor, "far_end_speech", None)
         reply_hold = [ReplyHoldProcessor(far_end_speech)] if far_end_speech is not None else []
@@ -2022,7 +2026,6 @@ class LoopbackPhoneCallSession:
         from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import (
             LocalSmartTurnAnalyzerV3,
         )
-        from pipecat.audio.vad.silero import SileroVADAnalyzer
         from pipecat.audio.vad.vad_analyzer import VADParams
         from pipecat.processors.aggregators.llm_context import LLMContext
         from pipecat.processors.aggregators.llm_response_universal import (
@@ -2033,6 +2036,7 @@ class LoopbackPhoneCallSession:
         from telephony.call_manager import PHONE_INTERRUPTION_MIN_WORDS, PHONE_VAD_SILENCE_SECS
         from telephony.phone_self_echo_guard import build_phone_user_turn_strategies
         from telephony.phone_turn_stop import build_phone_user_turn_stop_strategies
+        from telephony.phone_vad_calibration import CalibratingSileroVADAnalyzer
 
         context = LLMContext(tools=tools_schema)
         smart_turn = LocalSmartTurnAnalyzerV3(params=SmartTurnParams(stop_secs=PHONE_VAD_SILENCE_SECS))
@@ -2060,20 +2064,21 @@ class LoopbackPhoneCallSession:
         self._bot_turn_floor_state = floor_state
         record._bot_speech_echo_reference = echo_reference
         record._bot_turn_floor_state = floor_state
+        # Mirror production VAD confidence (call_manager.py:4921). Telephone-band
+        # 8 kHz speech yields lower Silero confidence than wideband mic audio, so
+        # the library default (0.7) misses real recipient turns. Sourcing
+        # PHONE_VAD_CONFIDENCE makes the rig as deaf-prone as the carrier — the
+        # "Viola can't hear the recipient" class becomes reproducible offline.
+        self._phone_vad = CalibratingSileroVADAnalyzer(
+            params=VADParams(
+                confidence=PHONE_VAD_CONFIDENCE,
+                stop_secs=PHONE_VAD_SILENCE_SECS,
+            ),
+        )
         user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
             context,
             user_params=LLMUserAggregatorParams(
-                # Mirror production VAD confidence (call_manager.py:4921). Telephone-band
-                # 8 kHz speech yields lower Silero confidence than wideband mic audio, so
-                # the library default (0.7) misses real recipient turns. Sourcing
-                # PHONE_VAD_CONFIDENCE makes the rig as deaf-prone as the carrier — the
-                # "Viola can't hear the recipient" class becomes reproducible offline.
-                vad_analyzer=SileroVADAnalyzer(
-                    params=VADParams(
-                        confidence=PHONE_VAD_CONFIDENCE,
-                        stop_secs=PHONE_VAD_SILENCE_SECS,
-                    ),
-                ),
+                vad_analyzer=self._phone_vad,
                 user_turn_strategies=turn_strategies,
             ),
         )

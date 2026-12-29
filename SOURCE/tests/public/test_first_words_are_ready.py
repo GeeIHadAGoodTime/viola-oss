@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import unittest
+from types import SimpleNamespace
 
-from telephony.prepared_phrases import PreparedPhraseVoice
+from telephony import prepared_phrases
+from telephony.prepared_phrases import USUAL_REPLIES, PreparedPhraseVoice, prepare_usual_replies
 
 HELLO = "Hi, this is Viola calling for Sam."
 NOTICE = "This call may be recorded and transcribed."
@@ -86,6 +88,60 @@ class PreparedPhraseVoiceTests(unittest.IsolatedAsyncioTestCase):
         shared.seconds = 0
         preparing.cancel()
         self.assertEqual(len(await asyncio.wait_for(waiting, timeout=2)), 2)
+
+
+class UsualRepliesTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        prepared_phrases._usual_replies.clear()
+        self.addCleanup(prepared_phrases._usual_replies.clear)
+
+    @staticmethod
+    def _call(shared, language="en-us"):
+        return SimpleNamespace(_kokoro=shared, _settings=SimpleNamespace(voice="af_heart", language=language))
+
+    async def test_they_are_made_once_and_every_later_call_has_them(self):
+        first, second = _SlowVoice(), _SlowVoice()
+        await prepare_usual_replies(self._call(first))
+        self.assertEqual(first.made, list(USUAL_REPLIES))
+
+        later_call = self._call(second)
+        await prepare_usual_replies(later_call)
+        # The model writes curly apostrophes.
+        spoken = await _say(later_call._kokoro, "I\u2019ll have to confirm that and get back to you.")
+        self.assertEqual(spoken, await _say(_SlowVoice(), "I'll have to confirm that and get back to you."))
+        self.assertEqual(second.made, [])
+
+    async def test_nothing_said_on_a_call_is_kept_for_other_calls(self):
+        call = self._call(_SlowVoice())
+        await prepared_phrases.prepare_opening(call, HELLO)
+        await prepare_usual_replies(call)
+        await _say(call._kokoro, "Sam's number is five five five.")
+        kept = {key[0] for key in prepared_phrases._usual_replies}
+        self.assertEqual(kept, set(USUAL_REPLIES))
+
+    async def test_answering_the_phone_stops_the_work_and_a_later_call_finishes_it(self):
+        shared = _SlowVoice(seconds=0.01)
+        work = asyncio.create_task(prepare_usual_replies(self._call(shared)))
+        await asyncio.sleep(0.035)
+        work.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await work
+        self.assertLess(len(prepared_phrases._usual_replies), len(USUAL_REPLIES))
+        await prepare_usual_replies(self._call(shared))
+        self.assertEqual(len(prepared_phrases._usual_replies), len(USUAL_REPLIES))
+
+    async def test_a_voice_that_fails_leaves_nothing_behind(self):
+        with self.assertRaises(RuntimeError):
+            await prepare_usual_replies(self._call(_SlowVoice(broken=True)))
+        self.assertEqual(prepared_phrases._usual_replies, {})
+        await prepare_usual_replies(self._call(_SlowVoice()))
+        self.assertEqual(len(prepared_phrases._usual_replies), len(USUAL_REPLIES))
+
+    async def test_another_language_or_phone_voice_is_left_alone(self):
+        shared = _SlowVoice()
+        await prepare_usual_replies(self._call(shared, language="es"))
+        await prepare_usual_replies(SimpleNamespace())
+        self.assertEqual(shared.made, [])
 
 
 if __name__ == "__main__":
