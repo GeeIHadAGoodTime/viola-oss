@@ -30,10 +30,10 @@
   },
   "schema_version": 1,
   "source_manifest": "source-manifest.json",
-  "source_manifest_sha256": "ae149ea6a227f37d38b623735062e765cf29a4e5f2c0ee2aa4df8bd9d512ee46",
-  "source_tree_sha256": "fffffe5157c77699f70dd6f1d7f04f4a399490f056d3ad6a426733fa2f48217b",
-  "source_file_count": 2859,
-  "source_revision": "d769f2cd5f3af8d1271c0d81146f725dd5c17dc5",
+  "source_manifest_sha256": "ab7842783995c6bfb11df2079ab71b57b9583555a48b1c2d0cca03a0665478e0",
+  "source_tree_sha256": "1863b1f048bf16286c89d0eae6d2683f55c58aceb2a987d74622f17f58f6d058",
+  "source_file_count": 2861,
+  "source_revision": "f2ef1aa3b32748c4802d52e800608a3612446b32",
   "comparison_public_revision": "ecab2772465fcc89ae6645b028af1c2273b9199f",
   "changed_source_paths": [
     "LICENSES/SPEECH_COMPONENT_NOTICES.md",
@@ -293,6 +293,7 @@
     "telephony/cost_tracker.py",
     "telephony/disclosure_playback_marker.py",
     "telephony/disclosure_watchdog.py",
+    "telephony/early_transcript.py",
     "telephony/end_call_hangup.py",
     "telephony/far_end_speech.py",
     "telephony/first_phrase_aggregator.py",
@@ -327,6 +328,7 @@
     "tests/public/test_deferred_confirmation_cancellation.py",
     "tests/public/test_deferred_confirmation_contract.py",
     "tests/public/test_disabled_tts_streaming.py",
+    "tests/public/test_early_transcript.py",
     "tests/public/test_email_validator_tuple_shape.py",
     "tests/public/test_english_decimal_normalization.py",
     "tests/public/test_exit_watchdog.py",
@@ -725,7 +727,7 @@
     "historical_inventory_limits": "This renderer correction changes no dependency or workflow inputs. All six retained SBOMs and their complete status objects stay historical and unchanged; no current installed inventory qualification is claimed."
   },
   "qualification": {
-    "source_commit": "d769f2cd5f3af8d1271c0d81146f725dd5c17dc5",
+    "source_commit": "f2ef1aa3b32748c4802d52e800608a3612446b32",
     "kind": "phone disclosure first and voicemail turn guard"
   },
   "historical_bindings": [
