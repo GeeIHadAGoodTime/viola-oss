@@ -48,6 +48,19 @@ _PHONE_RE = re.compile(
     r"(?:\(?\d{3}\)?[\s.\-]?\d{3}[\s.\-]?\d{4})"  # 10 digits with separators
     r"(?!\d)"  # not followed by digit
 )
+# Local numbers without an area code: 555-0142. A plain space needs a word that says it is a phone number.
+_LOCAL_PHONE_RE = re.compile(
+    r"(?<![\w$£€¥₹.,/\-])(\d{3})(?:-|(?<=\bnumber is \d{3}) |(?<=\bcall \d{3}) )(\d{4})(?![\w/%\-]|[.,]\d)",
+    re.IGNORECASE,
+)
+# Codes people write down one digit at a time: "confirmation number 48219", "zip code 53202", "HBR-4817".
+_CODE_NUMBER_RE = re.compile(
+    r"\b((?:(?:confirmation|reference|order|booking|reservation|account|member|case|ticket|tracking|policy|claim|"
+    r"flight|phone|callback)\s+(?:number|code)|(?:zip|postal|gate|door|access)\s+code|extension|room|suite)"
+    r"(?:\s+is|:)?\s+(?:[A-Z]{1,4}-?)?)(\d{3,})(?![\w/%:\-]|[.,]\d)",
+    re.IGNORECASE,
+)
+_LETTER_CODE_RE = re.compile(r"\b([A-Z]{2,5})-(?!(?:19|20)\d\d\b)(\d{3,})(?![\w/%:\-]|[.,]\d)")
 _DIGIT_NAMES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
 
 # ---------------------------------------------------------------------------
@@ -572,6 +585,9 @@ def _normalize_english_numbers(text: str) -> str:
         segment = _ORDINAL_RE.sub(_replace_ordinal, segment)
         segment = _CURRENCY_RE.sub(_replace_currency, segment)
         segment = _PHONE_RE.sub(_replace_phone, segment)
+        segment = _LOCAL_PHONE_RE.sub(lambda m: "%s, %s" % (_spoken_digits(m[1]), _spoken_digits(m[2])), segment)
+        segment = _CODE_NUMBER_RE.sub(lambda m: m[1] + _spoken_digits(m[2]), segment)
+        segment = _LETTER_CODE_RE.sub(lambda m: "%s, %s" % (m[1], _spoken_digits(m[2])), segment)
         segment = _PERCENT_RE.sub(_replace_percent, segment)
         segment = _TIME_RE.sub(_replace_time, segment)
         segment = _YEAR_RE.sub(_replace_year, segment)
@@ -983,6 +999,10 @@ def _replace_currency(match: re.Match[str]) -> str:
         return result
     except (ValueError, IndexError):
         return match.group(0)
+
+
+def _spoken_digits(digits: str) -> str:
+    return " ".join(_DIGIT_NAMES[int(d)] for d in digits)
 
 
 def _replace_phone(match: re.Match[str]) -> str:

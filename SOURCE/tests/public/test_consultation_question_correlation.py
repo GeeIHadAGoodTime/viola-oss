@@ -78,7 +78,8 @@ class ConsultationCorrelationTests(unittest.IsolatedAsyncioTestCase):
             "_WEB_CONSULT_CHANNEL_TYPES", "_call_record_id", "_call_record_user_id", "_event_hub_has_consult_target",
             "_broadcast_call_consultation", "_web_consult_timeout", "_ask_call_issuer_via_web_consult",
             "submit_consult_user_reply", "_consult_timeout_for_channel", "_issuer_channel_description",
-            "_issuer_channel_needs_web_consult", "_ask_call_issuer", "consult_user_handler",
+            "_issuer_channel_needs_web_consult", "_ask_call_issuer", "CONSULT_USER_PENDING_ANSWER", "_CONSULT_UNANSWERED_MAX", "_no_llm_function_result_properties",
+            "consult_user_handler",
             "_consult_handler_wait_budget_secs", "_function_result_properties",
             "_continue_llm_function_result_properties",
         }, self.ns)

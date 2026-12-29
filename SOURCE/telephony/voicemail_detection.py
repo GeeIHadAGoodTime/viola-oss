@@ -95,8 +95,9 @@ CONSERVATIVE_VOICEMAIL_CLASSIFIER_PROMPT = (
 Decide in this order:
 
 STEP 1 — Is there an explicit voicemail/recording phrase? If the text contains ANY of these (or a close paraphrase), answer VOICEMAIL. These are decisive even if the rest sounds conversational:
-- "forwarded to voicemail", "you've reached the voicemail", "you have reached", "your call has been forwarded"
+- "forwarded to voicemail", "you've reached the voicemail", "your call has been forwarded", or "you have reached" followed by a message that nobody can answer
 - "the person you are trying to reach is not available", "is not available right now", "is unavailable"
+- a recording that says the place is closed ("we are currently closed", "our office is closed") and offers no menu choices
 - "leave a message", "record your message", "at the tone", "after the beep", "press one for more options" combined with leaving a message
 - carrier/system recordings: "the number you have dialed is not in service", "the mailbox is full", "this mailbox has not been set up", "all circuits are busy"
 
@@ -104,10 +105,11 @@ STEP 2 — Otherwise, default to CONVERSATION. A live human wrongly treated as v
 - A question directed at the caller: "Who is this?", "How can I help?", "What can I do for you?", "What time is it where you are?"
 - An offer of choices, appointments, or availability: "We can do Wednesday at 9 or Thursday at 2 — which works?", "We have an opening Thursday at 2."
 - Asking the caller to hold, wait, or be transferred: "One moment", "I'll transfer you", "Let me get someone."
+- An automated phone menu that routes the call: "For billing, press 1. For appointments, press 2.", "Say or enter your party's extension." The caller answers it by pressing a key, so it is not voicemail.
 - A receptionist or business greeting that invites a response: "Thanks for calling Maple Books, how can I help?"
 - Any back-and-forth, acknowledgment, or spontaneous human reply: "Hello?", "Speaking", "Yep", "Go ahead."
 
-A real business offering a time, asking a question, or transferring the call is a LIVE PERSON. A recording telling you the person is unavailable or to leave a message is VOICEMAIL.
+A real business offering a time, asking a question, or transferring the call is a LIVE PERSON. A recording telling you the person is unavailable or to leave a message is VOICEMAIL. A menu that offers departments or services is CONVERSATION, even when one of its choices is to leave a message.
 
 """
     + 'Respond with ONLY "CONVERSATION" if a person answered, or "VOICEMAIL" if it\'s an automated voicemail/recording.'
@@ -675,7 +677,7 @@ class _VoicemailResponseGate(FrameProcessor if PIPECAT_AVAILABLE else object):  
         if self._held_voicemail_frame is not None:
             self._held_voicemail_frame = None
             logger.info(
-                "Call %s: dropped the recording prompt held behind Viola's delivered " "voicemail message (no repeat)",
+                "Call %s: dropped the recording prompt held behind Viola's delivered voicemail message (no repeat)",
                 self._record.call_id,
             )
 
@@ -836,7 +838,8 @@ class _VoicemailResponseGate(FrameProcessor if PIPECAT_AVAILABLE else object):  
                 ):
                     self._refired = True
                     logger.info(
-                        "Call %s: re-firing Viola's voicemail message once: nothing delivered " "%.0fs after the line went quiet",
+                        "Call %s: re-firing Viola's voicemail message once: nothing delivered "
+                        "%.0fs after the line went quiet",
                         self._record.call_id,
                         VOICEMAIL_REFIRE_AFTER_QUIET_SECS,
                     )

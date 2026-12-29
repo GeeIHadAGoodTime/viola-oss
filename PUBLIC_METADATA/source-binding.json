@@ -30,10 +30,10 @@
   },
   "schema_version": 1,
   "source_manifest": "source-manifest.json",
-  "source_manifest_sha256": "dadab55d703813c56e636be38dbaf3cf2b488e6dfc9adff77bdcacf3bc70cae3",
-  "source_tree_sha256": "b7e10bea30beceecaa80fedef3ae0c7e6990cae6b934f7e9cf036a31f989422e",
+  "source_manifest_sha256": "f47e6a2430a0841d598bf66a5afa0dd8e2b829b8405e51e474b306da684fc7dd",
+  "source_tree_sha256": "04cb692c58886bbecc46f8e1b3c3b39136f2e75145344e4924d019da1e2fa682",
   "source_file_count": 2856,
-  "source_revision": "d795728e21d81f857f38509e494b40df5e6b7b73",
+  "source_revision": "8eb6f92677c7709063db363c08212f5a70a0237e",
   "comparison_public_revision": "ecab2772465fcc89ae6645b028af1c2273b9199f",
   "changed_source_paths": [
     "LICENSES/SPEECH_COMPONENT_NOTICES.md",
@@ -320,6 +320,7 @@
     "tests/public/test_billing_capacity_mount.py",
     "tests/public/test_blas_thread_cap.py",
     "tests/public/test_carrier_event_adapter_contract.py",
+    "tests/public/test_consultation_question_correlation.py",
     "tests/public/test_customer_launch_wiring.py",
     "tests/public/test_customer_pronunciation.py",
     "tests/public/test_deferred_confirmation_cancellation.py",
@@ -721,7 +722,7 @@
     "historical_inventory_limits": "This renderer correction changes no dependency or workflow inputs. All six retained SBOMs and their complete status objects stay historical and unchanged; no current installed inventory qualification is claimed."
   },
   "qualification": {
-    "source_commit": "d795728e21d81f857f38509e494b40df5e6b7b73",
+    "source_commit": "8eb6f92677c7709063db363c08212f5a70a0237e",
     "kind": "phone disclosure first and voicemail turn guard"
   },
   "historical_bindings": [

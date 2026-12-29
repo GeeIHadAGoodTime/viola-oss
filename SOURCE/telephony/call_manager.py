@@ -4346,6 +4346,7 @@ def _make_disclosure_playback_marker(record: CallRecord, disclosure_watchdog: An
     return DisclosurePlaybackMarker(
         is_disclosure_confirmed=lambda: bool(getattr(disclosure_watchdog, "disclosure_confirmed", False)),
         on_disclosure_spoken=_mark_disclosure_spoken,
+        notice=disclosure_watchdog._expected_disclosure,
     )
 
 
@@ -7412,7 +7413,9 @@ class CallManager:
                 pipeline_processors.append(disclosure_watchdog)
             disclosure_playback_marker = _make_disclosure_playback_marker(record, disclosure_watchdog)
             if disclosure_watchdog is not None and disclosure_playback_marker is not None:
-                disclosure_watchdog.set_heard_check(lambda: disclosure_playback_marker.audio_reached_the_line)
+                disclosure_watchdog.set_heard_check(
+                    lambda: disclosure_playback_marker.notice_heard, disclosure_playback_marker.forget_notice
+                )
             # Self-echo tap: feed Viola's live TTS text (post payment/identity/
             # disclosure filtering) into the echo reference so the guarded turn-start
             # strategy upstream can recognise her own voice returning off the
@@ -7482,8 +7485,8 @@ class CallManager:
             pipeline_processors.extend(
                 [
                     outbound_tee_processor,
-                    *([disclosure_playback_marker] if disclosure_playback_marker is not None else []),
                     transport.output(),
+                    *([disclosure_playback_marker] if disclosure_playback_marker is not None else []),
                     speech_pacer,
                     *([playout_end_mark] if playout_end_mark is not None else []),
                     end_call_hangup,

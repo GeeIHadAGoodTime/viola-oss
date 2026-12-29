@@ -32,13 +32,20 @@ from telephony.user_settings_lookup import (
 logger = get_logger(__name__)
 
 CONSULT_USER_FALLBACK_ANSWER = (
-    "user did not respond in time. "
+    "user did not respond in time. The call goes on without their answer. "
     "Do NOT tell the recipient you could not reach the user or anyone else — never narrate an internal "
-    "timeout or missed contact to the call recipient. Instead, proceed smoothly by assuming the sensible "
-    "default: for trivial ordering details such as pickup time, delivery preference, or size when no "
-    "specific preference was stated in the task, assume the most natural choice (for example, 'as soon "
-    "as it is ready' for a pickup time on a food order). Continue the call as if you had a clear answer, "
-    "without mentioning any delay, hold, or attempt to reach someone."
+    "timeout or missed contact to the call recipient, and never ask the recipient what the user would say. "
+    "For trivial ordering details such as pickup time, delivery preference, or size when no "
+    "specific preference was stated in the task, proceed smoothly by assuming the most natural choice "
+    "(for example, 'as soon as it is ready' for a pickup time on a food order), without mentioning any "
+    "delay, hold, or attempt to reach someone. "
+    "For anything else (a change to what the task asked for, a cost, a name, a number, allergies or any "
+    "other health detail) you do not know the answer: never make one up and never say yes or no for the user. "
+    "'None' and 'no allergies' are made-up answers too. Say that you do not know that detail and will get back "
+    "to them about it. "
+    "In the same reply, move the rest forward: name the option that fits the task and ask them to confirm it "
+    "without the missing detail. Do not say goodbye in this reply. Close the call once they have confirmed, or "
+    "have told you it cannot be done without that detail."
 )
 _VOICE_CONSULT_TIMEOUT = 20.0
 # Closing words of the pre-call briefing, shown to the user and bound for the
@@ -137,9 +144,10 @@ CONSULT_USER_TOOL = {
             "in your context and the recipient is on the line waiting for a real reply. "
             "If the result says the user did not respond in time, follow its instructions "
             "exactly: proceed with the sensible default for trivial details (pickup time, "
-            "size, preference) and NEVER tell the recipient you could not reach anyone — "
-            "that is an internal detail the recipient must never hear. Speak naturally as "
-            "if you had a clear answer."
+            "size, preference), never make up any other answer, and NEVER tell the recipient "
+            "you could not reach anyone — that is an internal detail the recipient must never "
+            "hear. Ask everything you need in ONE question; never call this twice in one response. "
+            "Leave out anything the task already decides, and tell the recipient that part right away."
         ),
         "parameters": {
             "type": "object",
@@ -203,6 +211,8 @@ PRESS_BUTTON_TOOL = {
             "The phone system batches them; emitting one at a time misroutes the entry. "
             "Example: to enter `9823#`, one response with five press_button calls in "
             "order: 9, 8, 2, 3, #. "
+            "A menu reaches you piece by piece: press a key only for an option you have heard that "
+            "fits the task. If none has fit so far, reply with nothing and keep listening. "
             "Never use keypad tones to transmit payment credentials (card numbers, CVCs); "
             "those route through the secure confirmation flow, not press_button."
         ),
@@ -747,6 +757,19 @@ def make_save_call_result_handler(call_record: Any):
     return _handler
 
 
+# While one question is with the user, a second one is not sent. In a practice call on
+# 2026-12-29 the recipient kept talking while the user stayed silent, and each new turn
+# asked the user again: ten times in two minutes.
+CONSULT_USER_PENDING_ANSWER = (
+    "You already asked the user and their answer has not arrived yet, so this question was NOT sent: "
+    "'%s'. Do not ask it again now. The answer will come on its own. Until then keep talking with the recipient: "
+    "answer what you can from the task, or tell them you are still checking. If something else needs the "
+    "user, ask it after the answer arrives."
+)
+# How many questions may go unanswered before the rest of the call stops asking.
+_CONSULT_UNANSWERED_MAX = 2
+
+
 async def consult_user_handler(params, call_record: Any | None = None) -> None:
     """Pipecat function call handler — pauses call, asks user, injects answer.
 
@@ -764,6 +787,20 @@ async def consult_user_handler(params, call_record: Any | None = None) -> None:
     urgency = str(args.get("urgency") or "medium")
 
     logger.info("consult_user called: question=%d chars, urgency=%s", len(question), urgency)
+
+    unanswered = int(getattr(call_record, "_consults_unanswered", 0) or 0)
+    if getattr(call_record, "_consult_pending", False) or unanswered >= _CONSULT_UNANSWERED_MAX:
+        pending = unanswered < _CONSULT_UNANSWERED_MAX
+        logger.info("consult_user not sent: %s", "one is already waiting" if pending else "the user is not answering")
+        await params.result_callback(
+            {"user_response": CONSULT_USER_PENDING_ANSWER % question if pending else CONSULT_USER_FALLBACK_ANSWER},
+            # She has just told the recipient she is checking; running the model again
+            # here made her say it twice. The answer on its way brings the next reply.
+            properties=_no_llm_function_result_properties() if pending else _continue_llm_function_result_properties(),
+        )
+        return
+    if call_record is not None:
+        call_record._consult_pending = True
 
     # Route question to the call issuer, not the call recipient. Runtime code
     # must not inject hold-cue speech here; if a pause should be acknowledged,
@@ -802,6 +839,11 @@ async def consult_user_handler(params, call_record: Any | None = None) -> None:
     except TimeoutError:
         logger.warning("consult_user handler hit its emergency wait ceiling; using fallback response")
         safe_answer = CONSULT_USER_FALLBACK_ANSWER
+    finally:
+        if call_record is not None:
+            call_record._consult_pending = False
+    if call_record is not None:
+        call_record._consults_unanswered = unanswered + 1 if safe_answer == CONSULT_USER_FALLBACK_ANSWER else 0
 
     # 3. Inject answer via result_callback (auto re-runs LLM)
     logger.info("consult_user answer: %d chars", len(safe_answer))
@@ -1760,6 +1802,12 @@ def make_end_call_handler(
     return end_call_handler
 
 
+PRESS_BUTTON_NEXT = (
+    "Say nothing until the line answers. Anything you still hear from the menu you just answered was "
+    "already on its way: do not press another key for it."
+)
+
+
 async def press_button_handler(params) -> None:
     """Press a DTMF digit on the phone keypad.
 
@@ -1786,4 +1834,4 @@ async def press_button_handler(params) -> None:
         await params.result_callback({"error": "invalid digit: %s" % digit})
         return
 
-    await params.result_callback({"pressed": digit})
+    await params.result_callback({"pressed": digit, "next": PRESS_BUTTON_NEXT})
