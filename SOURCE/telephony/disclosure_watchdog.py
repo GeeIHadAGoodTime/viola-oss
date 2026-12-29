@@ -16,6 +16,7 @@ try:
         InterruptionFrame,
         LLMFullResponseEndFrame,
         LLMFullResponseStartFrame,
+        OutputDTMFFrame,
         TextFrame,
     )
     from pipecat.processors.frame_processor import FrameProcessor
@@ -27,6 +28,7 @@ except ImportError:  # pragma: no cover - Pipecat is optional in some test envs
     InterruptionFrame = None  # type: ignore[assignment] # PHONE-01: Pipecat is optional in local test environments.
     LLMFullResponseEndFrame = None  # type: ignore[assignment] # PHONE-01: Pipecat is optional in local test environments.
     LLMFullResponseStartFrame = None  # type: ignore[assignment] # PHONE-01: Pipecat is optional in local test environments.
+    OutputDTMFFrame = None  # type: ignore[assignment] # PHONE-01: Pipecat is optional in local test environments.
     TextFrame = None  # type: ignore[assignment] # PHONE-01: Pipecat is optional in local test environments.
 
 
@@ -60,10 +62,12 @@ class DisclosureWatchdog(FrameProcessor if PIPECAT_AVAILABLE else object):  # ty
         self._buffered_text_parts: list[str] = []
         self._logged_unconfirmed_live_turn = False
         self._heard_check: Callable[[], bool] | None = None
+        self._forget_heard: Callable[[], None] | None = None
 
-    def set_heard_check(self, heard: Callable[[], bool]) -> None:
-        """*heard* says whether any audio of the reply with the notice went out."""
+    def set_heard_check(self, heard: Callable[[], bool], forget: Callable[[], None] | None = None) -> None:
+        """*heard* says whether the notice was played in full; *forget* clears that."""
         self._heard_check = heard
+        self._forget_heard = forget
 
     @property
     def disclosure_confirmed(self) -> bool:
@@ -85,9 +89,16 @@ class DisclosureWatchdog(FrameProcessor if PIPECAT_AVAILABLE else object):  # ty
             and self._heard_check is not None
             and not self._heard_check()
         ):
-            # The reply with the notice was dropped before a sound of it was played:
-            # nobody has been told yet, so the next reply must say it.
+            # The reply was cut off before the notice was played: nobody has been
+            # told yet, so the next reply must say it.
             self._disclosure_confirmed = False
+
+        if self._disclosure_confirmed and isinstance(frame, OutputDTMFFrame):
+            # A key press moves the call past a menu. Whoever answers next has not
+            # heard the notice, even if the menu recording did.
+            self._disclosure_confirmed = False
+            if self._forget_heard is not None:
+                self._forget_heard()
 
         if self._disclosure_confirmed:
             await self.push_frame(frame, direction)

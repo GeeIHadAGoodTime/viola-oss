@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC as _UTC, date as _date, datetime as _datetime, tzinfo as _tzinfo
+from datetime import UTC as _UTC, date as _date, datetime as _datetime, timedelta as _timedelta, tzinfo as _tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo as _ZoneInfo, ZoneInfoNotFoundError as _ZoneInfoNotFoundError
 
@@ -16,6 +16,16 @@ from telephony.disclosure_text import expected_disclosure_sentence
 def _today_line(today: _date | None = None) -> str:
     today = today or _date.today()
     return "TODAY: %s (%s)" % (today.isoformat(), today.strftime("%A"))
+
+
+def _coming_days_line(today: _date) -> str:
+    """The date of each coming weekday, so a day name never becomes a wrong date.
+
+    With only TODAY to work from, a practice call on Tuesday 2026-12-29 saved a booking
+    for "Sunday" as 2026-12-27, two days in the past.
+    """
+    days = [today + _timedelta(days=offset) for offset in range(1, 8)]
+    return "COMING_DAYS: %s" % ", ".join("%s %s" % (day.strftime("%A"), day.isoformat()) for day in days)
 
 
 def _local_timezone() -> _tzinfo:
@@ -72,6 +82,7 @@ def build_phone_volatile_context(
     lines = [
         "call_state: volatile_phone_context",
         _today_line(current.date()),
+        _coming_days_line(current.date()),
         _current_time_line(current),
         # Last thing the model reads each turn, because the long rules alone did
         # not hold: it closed the call in words and left the line open.
@@ -179,19 +190,24 @@ def build_phone_call_context(
         caller,
     )
     truthful_identity = truthful_identity_answer(caller)
+    name_unknown = owner_name_is_unknown(caller)
+    if name_unknown:
+        # The model repeats this slot aloud: a voicemail said "calling on the user's behalf".
+        caller = "the person you are calling for"
     lines = [
         "<PHONE_CALL>",
-        "caller_name: %s" % caller,
+        "caller_name: %s" % ("not saved" if name_unknown else caller),
         *(
             [
-                "The person you are calling for has not saved a name, so 'the user' is only an internal label. "
-                "Never say 'the user' to the recipient: say 'the person I'm calling for'."
+                "The person you are calling for has not saved a name. To the recipient, say you are calling on "
+                "someone's behalf; never say 'the user'. If the recipient needs a name, for example for a booking, "
+                "get it with `consult_user`. Never give a description in place of a name."
             ]
-            if owner_name_is_unknown(caller)
+            if name_unknown
             else []
         ),
         "task: %s" % call_task,
-        "Resolve relative day-of-week references against TODAY from the volatile phone context. If the recipient says 'Tuesday' without further context, it means the next upcoming Tuesday from TODAY (or TODAY itself if TODAY is Tuesday and a same-day slot is being discussed). Use TODAY as the anchor for any ISO date you write into a tool argument.",
+        "Resolve relative day-of-week references against TODAY from the volatile phone context. If the recipient says 'Tuesday' without further context, it means the next upcoming Tuesday from TODAY (or TODAY itself if TODAY is Tuesday and a same-day slot is being discussed). Copy any ISO date you write into a tool argument from TODAY or COMING_DAYS instead of working it out.",
         "Resolve relative clock questions against CURRENT_TIME from the volatile phone context. If the recipient asks what time it is, what time it is right now, or any similar current-time question, answer directly from CURRENT_TIME; do not call tools or shell commands only to discover the current time.",
         "",
         "You are on a REAL, LIVE phone call with a REAL person right now. Behave as a considerate person would: keep the call moving, acknowledge what the person says, and do not leave them with dead air or a tool-only hangup.",
@@ -199,6 +215,8 @@ def build_phone_call_context(
         % caller,
         "Bring useful information, decisions, commitments, or durable next actions back to %s." % caller,
         "When the recipient asks you to choose among options, state %s's availability, give approval, set a limit, or supply missing %s details, call `consult_user` before speaking the choice unless explicit criteria already decide it."
+        % (caller, caller),
+        "Never state a personal fact about %s that the task or INFO YOU HAVE does not give you. Allergies, health, age, address and phone number are such facts, and 'none' or 'no allergies' is an answer only %s can give: call `consult_user` first."
         % (caller, caller),
         "Accept directly only when the recipient's offer matches explicit user criteria already in the task or INFO YOU HAVE, such as a time within the user's stated availability window or a process the task already named. Over-consulting on those already-decided offers is also a failure mode and slows the call.",
         "Do not pick the earliest, latest, default, or supposedly better option just to keep the call moving. If explicit task criteria already decide the option, answer from those criteria. Otherwise, first call `consult_user`, then relay the returned answer.",
@@ -271,7 +289,9 @@ def build_phone_call_context(
             'Always tell the truth if asked about identity. If the recipient asks whether you are a person, robot, AI, automated, or similar, answer immediately: "%s"'
             % truthful_identity,
             'Never claim to be human, never impersonate %s, and never say "I am %s".' % (caller, caller),
-            "Only say you are calling for or on behalf of %s." % caller,
+            "Only say you are calling on someone's behalf."
+            if name_unknown
+            else "Only say you are calling for or on behalf of %s." % caller,
             "Never use any false line about calling for someone who uses an assistive device.",
         ]
     )
@@ -298,8 +318,8 @@ def build_phone_call_context(
                 "CALLBACK REACHABILITY:",
                 "There is no reachable callback phone number on file for the recipient to call back.",
                 "The outbound phone number for this call is not a reachable callback number.",
-                "Do not ask the recipient to call back; if follow-up is needed, say Viola will call back on %s's behalf, or leave complete details."
-                % caller,
+                "Do not ask the recipient to call back; if follow-up is needed, say Viola will call back%s, or leave complete details."
+                % ("" if name_unknown else " on %s's behalf" % caller),
             ]
         )
     if extra_context:
