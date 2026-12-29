@@ -90,6 +90,23 @@ def build_call_records_disclosure(
     )
 
 
+def build_call_opening(
+    caller_name: str,
+    *,
+    announce_ai_on_calls: bool,
+    recording_enabled: bool,
+    transcript_retention_enabled: bool,
+) -> str:
+    """The part of her opening that is known before the call: who she is, and the notice."""
+    identity = build_call_identity_sentence(caller_name, announce_ai_on_calls=announce_ai_on_calls)
+    notice = build_call_records_disclosure(
+        caller_name,
+        recording_enabled=recording_enabled,
+        transcript_retention_enabled=transcript_retention_enabled,
+    )
+    return ("%s %s" % (identity, notice)).strip()
+
+
 def detect_persistence_objection(text: str) -> bool:
     normalized = normalize_call_text(text)
     return any(phrase in normalized for phrase in _PERSISTENCE_OBJECTION_PHRASES)

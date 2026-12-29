@@ -89,6 +89,7 @@ def _load_namespace():
     _execute_nodes("telephony/call_tools.py", {
         "END_CALL_MIN_DURATION_SECONDS", "_LatchedEndCall", "fire_latched_end_call_if_pending",
         "cancel_latched_end_call", "make_end_call_handler", "_end_call_marker", "_current_end_call_response_has_spoken_text",
+        "end_call_response_markers", "_FAREWELL_ANYWHERE_RE", "closing_line_is_owed",
         "_function_result_properties", "_continue_llm_function_result_properties", "_no_llm_function_result_properties",
         "_SPOKEN_CLOSE_COURTESY", "_SPOKEN_CLOSE_FAREWELL", "_ASSISTANT_SPOKEN_CLOSE_RE",
         "_RECIPIENT_SPOKEN_CLOSE_RE", "_is_terminal_spoken_close", "_has_adjacent_spoken_close",
@@ -433,6 +434,19 @@ class SpokenGoodbyeRecoveryTests(unittest.IsolatedAsyncioTestCase):
         await self.callback("production")("Your requested closing line.")
         self.assert_completed_once()
         self.assertIsNone(self.record._pending_end_call)
+
+    async def test_a_question_after_a_silent_end_call_keeps_the_line_open(self):
+        for mirror in ("production", "loopback"):
+            with self.subTest(mirror=mirror):
+                self.record._pending_end_call = self.ns["_LatchedEndCall"](
+                    reason="done", telnyx_client=self.client,
+                    call_control_id="synthetic-recipient-leg", hangup_after_output_drain=True,
+                )
+                self.assertTrue(self.ns["closing_line_is_owed"](self.record))
+                await self.callback(mirror)("Is there anything else you need from me?")
+                self.assertEqual(self.events, [])
+                self.assertFalse(self.record._end_call_committed)
+                self.assertFalse(self.ns["closing_line_is_owed"](self.record))
 
     async def test_explicit_end_call_wins_before_completed_turn(self):
         self.pair()

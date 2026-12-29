@@ -104,12 +104,14 @@ from telephony.call_context import (  # noqa: E402 - customer privacy bootstrap 
 )
 from telephony.call_disclosures import (  # noqa: E402 - customer privacy bootstrap precedes application imports
     PHONE_CALL_RETENTION_DAYS,
+    build_call_opening,
     detect_called_party_opt_out,
     detect_persistence_objection,
 )
 from telephony.call_queue import PhoneCallQueue, QueuedOutboundCall  # noqa: E402 - customer privacy bootstrap precedes application imports
 from telephony.call_tools import (  # noqa: E402 - customer privacy bootstrap precedes application imports
     PIPELINE_FUNCTION_TIMEOUT_MARGIN_SECS,
+    closing_line_is_owed,
     consult_user_pipeline_timeout_secs,
 )
 from telephony.caller_validation import is_assistant_caller_name, validate_caller_name  # noqa: E402 - customer privacy bootstrap precedes application imports
@@ -6861,6 +6863,7 @@ class CallManager:
                 phone_latency_recorder=phone_latency_trace,
                 openai_client=phone_llm_openai_client,
                 phone_volatile_context_builder=phone_volatile_context_builder,
+                must_speak=lambda: closing_line_is_owed(record),
             )
             if getattr(llm, "_client", None) is not None:
                 llm._client = _wrap_openai_client_for_phone_spend_accounting(
@@ -7097,7 +7100,7 @@ class CallManager:
 
                 llm_service = getattr(record, "_llm_service", None)
                 push_frame = getattr(llm_service, "push_frame", None)
-                if await fire_latched_end_call_if_pending(record, push_frame=push_frame):
+                if await fire_latched_end_call_if_pending(record, push_frame=push_frame, assistant_text=text):
                     return
                 # A voicemail message is the last thing she says on a recording.
                 if await complete_voicemail_end_call_if_omitted(record, push_frame=push_frame):
@@ -7704,6 +7707,12 @@ class CallManager:
                     tts=tts,
                     llm_context=context,
                     voicemail_classifier=voicemail_classifier_llm,
+                    opening=build_call_opening(
+                        record.caller_name,
+                        announce_ai_on_calls=effective_announce_ai,
+                        recording_enabled=record.recording_enabled,
+                        transcript_retention_enabled=record.transcript_retention_enabled,
+                    ),
                 )
             )
 
@@ -8317,12 +8326,13 @@ class CallManager:
         tts: Any,
         llm_context: Any | None = None,
         voicemail_classifier: Any | None = None,
+        opening: str = "",
     ) -> None:
         """Best-effort warmup while Telnyx rings and no caller audio is flowing."""
         warmups: list[tuple[str, Any]] = [
             ("stt", self._prewarm_stt_silence(stt)),
             ("llm", self._prewarm_llm_ping(llm, llm_context=llm_context)),
-            ("tts", self._prewarm_tts_first_audio(call_id, tts)),
+            ("tts", self._prewarm_voice(call_id, tts, opening)),
         ]
         # The one-shot voicemail classifier is a SECOND LLM service, and its single
         # inference is serialized directly in front of Viola's first spoken word:
@@ -8382,6 +8392,12 @@ class CallManager:
             ),
             timeout=_PHONE_RING_LLM_WARMUP_TIMEOUT_SECS,
         )
+
+    async def _prewarm_voice(self, call_id: str, tts: Any, opening: str) -> None:
+        from telephony.prepared_phrases import prepare_opening
+
+        await self._prewarm_tts_first_audio(call_id, tts)
+        await prepare_opening(tts, opening)
 
     async def _prewarm_tts_first_audio(self, call_id: str, tts: Any) -> None:
         from pipecat.frames.frames import ErrorFrame, TTSAudioRawFrame

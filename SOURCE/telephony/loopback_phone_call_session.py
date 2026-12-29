@@ -39,6 +39,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from config.defaults import PHONE_ANNOUNCE_AI_ON_CALLS_DEFAULT
 from core.events.bus import EventBus, Subscription, get_event_bus, set_event_bus
 from core.events.types import BaseEvent, CallLifecycleEvent, CallTranscriptDelta
 from core.logging_config import get_logger
@@ -49,6 +50,7 @@ from telephony.call_context import (
     build_phone_system_instruction,
     build_phone_volatile_context,
 )
+from telephony.call_disclosures import build_call_opening
 from telephony.call_manager import (
     PHONE_INBOUND_SAMPLE_RATE,
     PHONE_VAD_CONFIDENCE,
@@ -63,6 +65,7 @@ from telephony.call_manager import (
     build_phone_llm_tool_surface,
     queue_outbound_opening_after_answer_settle,
 )
+from telephony.call_tools import closing_line_is_owed
 from telephony.config import TelnyxConfig, default_phone_tts_voice
 from telephony.loopback_transport import (
     CHUNK_BYTES,
@@ -875,6 +878,12 @@ class LoopbackPhoneCallSession:
                 llm=llm,
                 tts=tts_processor,
                 llm_context=LLMContext(tools=phone_tool_surface.tools_schema),
+                opening=build_call_opening(
+                    self.scenario.caller_name,
+                    announce_ai_on_calls=PHONE_ANNOUNCE_AI_ON_CALLS_DEFAULT,
+                    recording_enabled=record.recording_enabled,
+                    transcript_retention_enabled=record.transcript_retention_enabled,
+                ),
             )
             self._append_phone_trace_event(
                 "ring_warmup_complete",
@@ -1481,6 +1490,7 @@ class LoopbackPhoneCallSession:
                     caller_name=(self.record.caller_name if self.record is not None else self.scenario.caller_name),
                     now=self._scenario_now,
                 ),
+                must_speak=lambda: closing_line_is_owed(self.record),
             )
             if codex_client is not None:
                 # Overwrite the api_key-built AsyncOpenAI client with the codex
@@ -1976,7 +1986,7 @@ class LoopbackPhoneCallSession:
             )
 
             push_frame = getattr(llm, "push_frame", None)
-            fired = await fire_latched_end_call_if_pending(record, push_frame=push_frame)
+            fired = await fire_latched_end_call_if_pending(record, push_frame=push_frame, assistant_text=text)
             if not fired:
                 await complete_spoken_goodbye_end_call_if_omitted(
                     record,

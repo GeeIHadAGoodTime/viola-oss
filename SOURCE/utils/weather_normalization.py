@@ -73,9 +73,10 @@ CONDITION_CODE_PATTERNS: tuple[tuple[str, str], ...] = (
     ("partly", "partly_cloudy"),
     ("cloud", "cloudy"),
     ("overcast", "overcast"),
-    ("wind", "wind"),
     ("clear", "clear"),
     ("sunny", "clear"),
+    # Last: providers add the wind to the sky ("Clear and Windy"), and the icon shows the sky.
+    ("wind", "wind"),
 )
 
 

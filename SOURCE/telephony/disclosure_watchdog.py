@@ -134,6 +134,10 @@ class DisclosureWatchdog(FrameProcessor if PIPECAT_AVAILABLE else object):  # ty
         self._buffered_frames.append((frame, direction))
         if isinstance(frame, TextFrame):
             self._buffered_text_parts.append(frame.text)
+            if self._has_expected_disclosure(self._buffered_text):
+                # She has said the notice, so there is nothing left to repair. Holding
+                # the rest of the reply would only make the person wait for her first word.
+                await self._flush_first_turn()
             return
 
         if isinstance(frame, LLMFullResponseEndFrame):
