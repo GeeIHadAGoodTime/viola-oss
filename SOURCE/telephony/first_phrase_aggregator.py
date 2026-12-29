@@ -6,6 +6,10 @@ grows with the length: on the cloud server about 0.7 s for "Sorry about that" ag
 is cut short, and only where a speaker would pause anyway (a comma, dash, semicolon or
 colon). Everything after it is made a sentence at a time, as before, while the first
 piece plays.
+
+No piece starts with a space. The sentence splitter counts from the first letter, so with a
+space in front every later sentence was cut one character early: "What time do you close"
+lost its question mark, which was then voiced on its own.
 """
 
 from __future__ import annotations
@@ -32,9 +36,12 @@ class FirstPhraseAggregator(SimpleTextAggregator):
 
     async def aggregate(self, text: str) -> AsyncIterator[Aggregation]:
         for char in text:
+            if not self._text and char.isspace():
+                continue
             self._text += char
             result = await self._check_sentence_with_lookahead(char) or self._first_phrase(char)
             if result:
+                self._text = self._text.lstrip()
                 self._at_reply_start = False
                 yield result
 

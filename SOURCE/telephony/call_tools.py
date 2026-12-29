@@ -465,6 +465,24 @@ def end_call_response_markers(spoken_text: str) -> dict[str, bool]:
     }
 
 
+# Set on ``save_call_result`` when the same reply also calls ``end_call``.
+_RESPONSE_ENDS_CALL_MARKER = "_viola_response_ends_call"
+
+
+def mark_calls_of_one_response(calls: list[tuple[str, dict[str, Any]]], spoken_text: str) -> list[dict[str, Any]]:
+    """Return each tool call's arguments with what its handler must know about the reply."""
+    end_call_markers = end_call_response_markers(spoken_text)
+    ends_call = any(name == "end_call" for name, _arguments in calls)
+    marked: list[dict[str, Any]] = []
+    for name, arguments in calls:
+        if name == "end_call":
+            arguments = {**arguments, **end_call_markers}
+        elif name == "save_call_result" and ends_call:
+            arguments = {**arguments, _RESPONSE_ENDS_CALL_MARKER: True}
+        marked.append(arguments)
+    return marked
+
+
 def _end_call_marker(params: Any, name: str) -> bool | None:
     """Return a marker's value, or None when the caller did not supply it."""
     arguments = getattr(params, "arguments", None)
@@ -856,6 +874,7 @@ async def consult_user_handler(params, call_record: Any | None = None) -> None:
 async def save_call_result_handler(params, call_record: Any | None = None) -> None:
     """Queue a durable in-call action and immediately return to the live call."""
     args = dict(getattr(params, "arguments", {}) or {})
+    ends_call = bool(args.pop(_RESPONSE_ENDS_CALL_MARKER, False))
     action_type = str(args.get("action_type") or "").strip()
     call_id = _call_record_id(call_record)
     user_id = _call_record_user_id(call_record)
@@ -904,7 +923,9 @@ async def save_call_result_handler(params, call_record: Any | None = None) -> No
             "background": True,
             "guidance": "The durable write is queued in the background; keep the live conversation moving.",
         },
-        properties=_continue_llm_function_result_properties(),
+        # With ``end_call`` in the same reply, that handler decides whether she speaks
+        # again. Asking here as well made her say goodbye twice and held up the hangup.
+        properties=_no_llm_function_result_properties() if ends_call else _continue_llm_function_result_properties(),
     )
 
 
@@ -1274,7 +1295,20 @@ class _LatchedEndCall:
     hangup_after_output_drain: bool
 
 
-async def fire_latched_end_call_if_pending(call_record: Any, *, push_frame: Any = None) -> bool:
+def closing_line_is_owed(call_record: Any) -> bool:
+    """True after a silent ``end_call`` was refused and until she says her closing line.
+
+    Her next reply must then be speech. Left free to choose, the model sent the same
+    silent ``end_call`` three times in a row while the person heard nothing.
+    """
+    return isinstance(getattr(call_record, "_pending_end_call", None), _LatchedEndCall) and not bool(
+        getattr(call_record, "_end_call_committed", False)
+    )
+
+
+async def fire_latched_end_call_if_pending(
+    call_record: Any, *, push_frame: Any = None, assistant_text: str = ""
+) -> bool:
     """Complete a previously-refused text-empty end_call, once a spoken close exists.
 
     Called when a non-empty assistant turn completes. If the immediately-prior
@@ -1286,7 +1320,9 @@ async def fire_latched_end_call_if_pending(call_record: Any, *, push_frame: Any 
     play before dispatching the Telnyx hangup).
 
     Single-shot: the latch is consumed on the first spoken turn after it was set,
-    so it never fires two turns later. Returns True iff a latched end_call fired.
+    so it never fires two turns later. A turn that ends on a question is waiting for
+    an answer, so it drops the latch and the line stays open, as for a spoken
+    ``end_call``. Returns True iff a latched end_call fired.
     """
     latched = getattr(call_record, "_pending_end_call", None)
     if not isinstance(latched, _LatchedEndCall):
@@ -1300,6 +1336,13 @@ async def fire_latched_end_call_if_pending(call_record: Any, *, push_frame: Any 
     # The model may have re-emitted end_call normally on this same turn; the
     # accepted handler already committed and dispatched. Don't double-fire.
     if bool(getattr(call_record, "_end_call_committed", False)):
+        return False
+
+    if end_call_response_markers(assistant_text)["_viola_response_ends_on_question"]:
+        logger.info(
+            "end_call: latched end_call dropped, the reply asked a question on %s",
+            str(getattr(call_record, "call_id", "") or ""),
+        )
         return False
 
     with suppress(AttributeError, TypeError):

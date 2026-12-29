@@ -30,10 +30,10 @@
   },
   "schema_version": 1,
   "source_manifest": "source-manifest.json",
-  "source_manifest_sha256": "f47e6a2430a0841d598bf66a5afa0dd8e2b829b8405e51e474b306da684fc7dd",
-  "source_tree_sha256": "04cb692c58886bbecc46f8e1b3c3b39136f2e75145344e4924d019da1e2fa682",
-  "source_file_count": 2856,
-  "source_revision": "8eb6f92677c7709063db363c08212f5a70a0237e",
+  "source_manifest_sha256": "ae149ea6a227f37d38b623735062e765cf29a4e5f2c0ee2aa4df8bd9d512ee46",
+  "source_tree_sha256": "fffffe5157c77699f70dd6f1d7f04f4a399490f056d3ad6a426733fa2f48217b",
+  "source_file_count": 2859,
+  "source_revision": "d769f2cd5f3af8d1271c0d81146f725dd5c17dc5",
   "comparison_public_revision": "ecab2772465fcc89ae6645b028af1c2273b9199f",
   "changed_source_paths": [
     "LICENSES/SPEECH_COMPONENT_NOTICES.md",
@@ -307,6 +307,7 @@
     "telephony/phone_turn_stop.py",
     "telephony/phone_vad_calibration.py",
     "telephony/post_call_actions.py",
+    "telephony/prepared_phrases.py",
     "telephony/remote_voice.py",
     "telephony/routes.py",
     "telephony/spoken_transcript_pacer.py",
@@ -330,6 +331,7 @@
     "tests/public/test_english_decimal_normalization.py",
     "tests/public/test_exit_watchdog.py",
     "tests/public/test_faulthandler_first_chance_race.py",
+    "tests/public/test_first_words_are_ready.py",
     "tests/public/test_kokoro_arena_shrink.py",
     "tests/public/test_kokoro_stop.py",
     "tests/public/test_linux_sandbox_opt_in.py",
@@ -345,6 +347,7 @@
     "tests/public/test_source_contract.py",
     "tests/public/test_streaming_decimal_boundaries.py",
     "tests/public/test_wake_listener_lifecycle.py",
+    "tests/public/test_weather_sky_before_wind.py",
     "tests/public/test_windows_gpu_compositing.py",
     "tests/public/test_windows_native_startup_order.py",
     "tests/public/test_windows_toast_delivery_contract.py",
@@ -722,7 +725,7 @@
     "historical_inventory_limits": "This renderer correction changes no dependency or workflow inputs. All six retained SBOMs and their complete status objects stay historical and unchanged; no current installed inventory qualification is claimed."
   },
   "qualification": {
-    "source_commit": "8eb6f92677c7709063db363c08212f5a70a0237e",
+    "source_commit": "d769f2cd5f3af8d1271c0d81146f725dd5c17dc5",
     "kind": "phone disclosure first and voicemail turn guard"
   },
   "historical_bindings": [

@@ -305,6 +305,9 @@ class TracedOpenAIResponsesLLMService(OpenAIResponsesLLMService):
     (`task_trace_reader.TraceReader`) reads both identically.
     """
 
+    # When it returns True the next reply has to be speech, not a tool call.
+    _must_speak: Callable[[], bool] | None = None
+
     def __init__(
         self,
         *args: Any,
@@ -314,6 +317,7 @@ class TracedOpenAIResponsesLLMService(OpenAIResponsesLLMService):
         phone_latency_recorder: Any | None = None,
         openai_client: Any = None,
         phone_volatile_context_builder: Any | None = None,
+        must_speak: Callable[[], bool] | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(*args, **kwargs)
@@ -331,6 +335,7 @@ class TracedOpenAIResponsesLLMService(OpenAIResponsesLLMService):
         self._phone_latency_recorder = phone_latency_recorder
         self._phone_volatile_context_builder = phone_volatile_context_builder
         self._direct_context_commit = direct_context_commit
+        self._must_speak = must_speak
         self._task_trace_llm_attempt_seq = 0
         self._current_attempt_id: str | None = None
         self._current_attempt_chunk_idx = 0
@@ -576,6 +581,8 @@ class TracedOpenAIResponsesLLMService(OpenAIResponsesLLMService):
         # enforces this going forward.
         if not str(params.get("prompt_cache_key") or "").strip():
             params["prompt_cache_key"] = _phone_prompt_cache_key(params)
+        if params.get("tools") and self._must_speak is not None and self._must_speak():
+            params["tool_choice"] = "none"
         return params
 
     def _begin_traced_attempt(self, params: dict[str, Any]) -> str | None:
@@ -1080,14 +1087,17 @@ class TracedOpenAIResponsesLLMService(OpenAIResponsesLLMService):
         # handler owns that refusal inside Pipecat's normal function-call
         # lifecycle so the result is attached to a running tool call.
         if function_calls:
-            from telephony.call_tools import end_call_response_markers
+            from telephony.call_tools import mark_calls_of_one_response
 
-            end_call_markers = end_call_response_markers("".join(spoken_text))
+            marked_arguments = mark_calls_of_one_response(
+                [
+                    (str(fc.get("name") or "").strip(), _decode_function_call_arguments(fc))
+                    for fc in function_calls.values()
+                ],
+                "".join(spoken_text),
+            )
             fc_list: list[FunctionCallFromLLM] = []
-            for _item_id, fc in function_calls.items():
-                arguments = _decode_function_call_arguments(fc)
-                if str(fc.get("name") or "").strip() == "end_call":
-                    arguments = {**arguments, **end_call_markers}
+            for fc, arguments in zip(function_calls.values(), marked_arguments, strict=True):
                 fc_list.append(
                     FunctionCallFromLLM(
                         context=context,

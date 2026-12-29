@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "revision": "8eb6f92677c7709063db363c08212f5a70a0237e",
-  "sha256": "04cb692c58886bbecc46f8e1b3c3b39136f2e75145344e4924d019da1e2fa682",
+  "revision": "d769f2cd5f3af8d1271c0d81146f725dd5c17dc5",
+  "sha256": "fffffe5157c77699f70dd6f1d7f04f4a399490f056d3ad6a426733fa2f48217b",
   "files": [
     {
       "path": ".env.example",
@@ -5795,8 +5795,8 @@
     },
     {
       "path": "telephony/call_disclosures.py",
-      "sha256": "a578b68048ae4bf4af1854adf1fb7ae833ac880718f0e0bf2c6b812392ca1303",
-      "bytes": 3079
+      "sha256": "61ef079a4adeef75faa98fd95fb6f3dc7c5aca203b29100ad250f061d66b6dab",
+      "bytes": 3671
     },
     {
       "path": "telephony/call_history.py",
@@ -5805,8 +5805,8 @@
     },
     {
       "path": "telephony/call_manager.py",
-      "sha256": "27b5a3b262626244ce314545caa5ecf6523375fca9a0618ed95bf5e630c20bbc",
-      "bytes": 415269
+      "sha256": "5160a7b22c6a56a4e933870c6e705d2b06127ea06a28f6875961d7dc6a9e7eed",
+      "bytes": 416021
     },
     {
       "path": "telephony/call_queue.py",
@@ -5820,8 +5820,8 @@
     },
     {
       "path": "telephony/call_tools.py",
-      "sha256": "5043a15c1aa0d8cde4e4af9936970be855c1eee25c18f4af235bad1a3ef4a5b9",
-      "bytes": 81077
+      "sha256": "a800318b52a06e29b3010fcb0d83d9ae5fced500593d86c866b42329907be75a",
+      "bytes": 83126
     },
     {
       "path": "telephony/caller_validation.py",
@@ -5860,8 +5860,8 @@
     },
     {
       "path": "telephony/disclosure_watchdog.py",
-      "sha256": "f8ba2e6c48a50a5591ea2f9e6ed8827cece286de33b09921b0f2bbf34906aacc",
-      "bytes": 9307
+      "sha256": "b7bc329796072874625e9d136eb500082a9cb046d60040fe7c634168d7f765a2",
+      "bytes": 9600
     },
     {
       "path": "telephony/end_call_gate.py",
@@ -5890,8 +5890,8 @@
     },
     {
       "path": "telephony/first_phrase_aggregator.py",
-      "sha256": "da2ee9d8bf35091a300c2f0f5cebe91f2da286c479e046032fc5971da171bba0",
-      "bytes": 2450
+      "sha256": "24cda4d3474b82cca746e425c97f2670b516e41976bdc499395f44d9d5cce55b",
+      "bytes": 2815
     },
     {
       "path": "telephony/hold_handler.py",
@@ -5920,8 +5920,8 @@
     },
     {
       "path": "telephony/loopback_phone_call_session.py",
-      "sha256": "ce52b340cc2711b1b7b483d7c02a7157b4469f2fc5125aaea39e166f9e4f0222",
-      "bytes": 125337
+      "sha256": "40c8b540acae0ba884f46217c41eac8291361af4713eed1be98b38b539392f28",
+      "bytes": 125940
     },
     {
       "path": "telephony/loopback_transport.py",
@@ -6039,6 +6039,11 @@
       "bytes": 13369
     },
     {
+      "path": "telephony/prepared_phrases.py",
+      "sha256": "3e7f3e398196ce054879d3759a668f950f44f63285fe5b74e40ce8c83b8526d0",
+      "bytes": 4131
+    },
+    {
       "path": "telephony/recording_storage.py",
       "sha256": "8d567924ef3a530ce7964cafa76fb3013f62ff8d25a0c28522248a187cc8e869",
       "bytes": 12980
@@ -6095,8 +6100,8 @@
     },
     {
       "path": "telephony/traced_openai_responses_llm_service.py",
-      "sha256": "a5a186e4fbb4359cf9a76624d37e282f0ed3fcda0b8bdf3594fc33cca98d8e0a",
-      "bytes": 49832
+      "sha256": "60311caa4b4150b1464073cf74766ae3c86ab87fad663d718baea7372de29a2a",
+      "bytes": 50240
     },
     {
       "path": "telephony/transcription_observer.py",
@@ -6314,6 +6319,11 @@
       "bytes": 4847
     },
     {
+      "path": "tests/public/test_first_words_are_ready.py",
+      "sha256": "bf252b0471574b833ce36392ebb924d4790f23500f1f38885e0b6bbbe35e793d",
+      "bytes": 3613
+    },
+    {
       "path": "tests/public/test_italian_hindi_qualification_packet.py",
       "sha256": "92fc2fc9ef5f049ffa7659ccf9a55dbf12bd8673686f2b61f6ed297a8bdb0b43",
       "bytes": 10454
@@ -6425,8 +6435,8 @@
     },
     {
       "path": "tests/public/test_phone_spoken_goodbye_recovery.py",
-      "sha256": "68a9a8aeea1f3de4b0ca2d0804ba6d41176233dd311ea5c1723dd1d3cf276f46",
-      "bytes": 23891
+      "sha256": "6e67201934d0527eef9d733835347b1789c77c653f2f38cf210f793424482f83",
+      "bytes": 24767
     },
     {
       "path": "tests/public/test_pipecat_runner_security.py",
@@ -6587,6 +6597,11 @@
       "path": "tests/public/test_weather_names_the_place_used.py",
       "sha256": "f52cefa82f25d030220193e840afb1a386a18ce8d41abfffd55e3f7ab3f5df24",
       "bytes": 4996
+    },
+    {
+      "path": "tests/public/test_weather_sky_before_wind.py",
+      "sha256": "b81d81b45e2f2258c1d20b4cb143c41d013c63acba777065de40077ec7cd5e22",
+      "bytes": 915
     },
     {
       "path": "tests/public/test_webview2_install.py",
@@ -13575,8 +13590,8 @@
     },
     {
       "path": "utils/weather_normalization.py",
-      "sha256": "457f30d81eadaf8e6dd8c73e9d1de3d74cc2ca445bbb712a86ca6541e5ff4c67",
-      "bytes": 14069
+      "sha256": "cf1c0a92624b5a9c083ff1de05a88d40538c3b9302b5a07abcdb1171115f6e3f",
+      "bytes": 14164
     },
     {
       "path": "utils/weather_payload.py",
